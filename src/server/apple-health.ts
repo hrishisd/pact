@@ -77,13 +77,13 @@ const parseSamples = object<{ samples: unknown[] }>({ samples: (value) => (Array
  * 9:05am."
  */
 export function uploadText(result: AppleHealthUploadResult): string {
-  const got = `Pact got ${count(result.sleepSamples, "sleep sample")} and ${count(result.mindfulSessions, "mindful session")}`;
-  const counts =
-    result.skippedLines === 0
-      ? `${got}.`
-      : `${got}, and skipped ${count(result.skippedLines, "line")} it couldn't read.`;
-  if (result.newestSleepEnd === null) return counts;
-  return `${counts} The newest sleep sample ends ${formatDayTime(result.newestSleepEnd.toISOString(), result.timezone)}.`;
+  const skipped =
+    result.skippedLines === 0 ? "" : `, and skipped ${count(result.skippedLines, "line")} it couldn't read`;
+  const newest =
+    result.newestSleepEnd === null
+      ? ""
+      : ` The newest sleep sample ends ${formatDayTime(result.newestSleepEnd.toISOString(), result.timezone)}.`;
+  return `Pact got ${count(result.sleepSamples, "sleep sample")} and ${count(result.mindfulSessions, "mindful session")}${skipped}.${newest}`;
 }
 
 /** The upload route's answer to a key it doesn't know, or none. */

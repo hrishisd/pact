@@ -20,7 +20,7 @@ import { localDateOf } from "./calendar.ts";
 import { connect, disconnect } from "./connections.ts";
 import type { CoreContext } from "./context.ts";
 import { nightStartsAt } from "./occurrences.ts";
-import { hasConnection } from "./rows.ts";
+import { accountRow, hasConnection } from "./rows.ts";
 
 const MINUTE_MS = 60 * 1000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
@@ -140,17 +140,12 @@ export function uploadAppleHealth(
     )
     .run(now.toISOString(), counted.sleep, counted.mindful, accountId);
   judgeNights(ctx, "apple_health", now, (account, from) => appleHealthSessions(ctx, account, from), accountId);
-  // Sign-in sets every account's timezone, "UTC" when the browser sent none.
-  const timezone = ctx.one<{ timezone: string | null }>(
-    `SELECT timezone FROM account WHERE id = ?`,
-    accountId,
-  )?.timezone;
   return {
     sleepSamples: counted.sleep,
     mindfulSessions: counted.mindful,
     skippedLines,
     newestSleepEnd,
-    timezone: timezone ?? "UTC",
+    timezone: accountRow(ctx, accountId).timezone,
   };
 }
 
