@@ -2959,7 +2959,7 @@ describe("Apple Health", () => {
     expect(response).toEqual({
       status: 200,
       type: expect.stringMatching(/^text\/plain/),
-      text: "Pact got 2 sleep samples and 1 mindful session.",
+      text: "Pact got 2 sleep samples and 1 mindful session. The newest sleep sample ends Tue Jan 6, 6:30am.",
     });
     expect((await owner.get<AppleHealthResponse>(API_PATHS.appleHealth)).body).toEqual({
       connected: true,
@@ -2991,7 +2991,10 @@ describe("Apple Health", () => {
 
     const response = await upload(s, JSON.stringify(body), { bearer: key, contentType: "application/json" });
 
-    expect(response).toMatchObject({ status: 200, text: "Pact got 1 sleep sample and 0 mindful sessions." });
+    expect(response).toMatchObject({
+      status: 200,
+      text: "Pact got 1 sleep sample and 0 mindful sessions. The newest sleep sample ends Tue Jan 6, 6:30am.",
+    });
   });
 
   test("sleep and mindful lines it can't read are skipped and counted; blank lines and other types aren't", async () => {
@@ -3012,7 +3015,7 @@ describe("Apple Health", () => {
 
     expect(response).toMatchObject({
       status: 200,
-      text: "Pact got 2 sleep samples and 1 mindful session, and skipped 2 lines it couldn't read.",
+      text: "Pact got 2 sleep samples and 1 mindful session, and skipped 2 lines it couldn't read. The newest sleep sample ends Tue Jan 6, 6:30am.",
     });
   });
 
@@ -3033,7 +3036,7 @@ describe("Apple Health", () => {
 
     expect(response).toMatchObject({
       status: 200,
-      text: "Pact got 1 sleep sample and 1 mindful session, and skipped 2 lines it couldn't read.",
+      text: "Pact got 1 sleep sample and 1 mindful session, and skipped 2 lines it couldn't read. The newest sleep sample ends Tue Jan 6, 6:30am.",
     });
   });
 
@@ -3043,7 +3046,19 @@ describe("Apple Health", () => {
 
     const response = await upload(s, LINES, { key: "", bearer: key });
 
-    expect(response).toMatchObject({ status: 200, text: "Pact got 2 sleep samples and 1 mindful session." });
+    expect(response).toMatchObject({
+      status: 200,
+      text: "Pact got 2 sleep samples and 1 mindful session. The newest sleep sample ends Tue Jan 6, 6:30am.",
+    });
+  });
+
+  test("an upload with no sleep samples doesn't say when the newest ends", async () => {
+    const { s, key } = await ownerWithKey();
+    s.setClockTo("Tue 09:00");
+
+    const response = await upload(s, "mindful|2026-01-05T12:00:00-05:00|2026-01-05T12:10:00-05:00||iPhone", { key });
+
+    expect(response).toMatchObject({ status: 200, text: "Pact got 0 sleep samples and 1 mindful session." });
   });
 
   test("without a key, or with one no account has, it answers 401 in plain text and keeps nothing", async () => {

@@ -992,12 +992,17 @@ export interface AppleHealthUpload {
  * What Pact made of an upload: the sleep samples and mindful sessions it
  * held from the last 14 days, new or already stored, and the lines it
  * skipped because it couldn't read them. Samples of other types, and ones
- * too old or still to come, are left out of both.
+ * too old or still to come, are left out of both. `newestSleepEnd` is when
+ * the latest-ending of those sleep samples ends (null with none), so the
+ * owner can see whether last night's sleep came; `timezone` is the
+ * account's, to write it in.
  */
 export interface AppleHealthUploadResult {
   sleepSamples: number;
   mindfulSessions: number;
   skippedLines: number;
+  newestSleepEnd: Date | null;
+  timezone: string;
 }
 
 /**

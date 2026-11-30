@@ -20,7 +20,7 @@ import { localDateOf } from "./calendar.ts";
 import { connect, disconnect } from "./connections.ts";
 import type { CoreContext } from "./context.ts";
 import { nightStartsAt } from "./occurrences.ts";
-import { hasConnection } from "./rows.ts";
+import { accountRow, hasConnection } from "./rows.ts";
 
 const MINUTE_MS = 60 * 1000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
@@ -96,6 +96,7 @@ export function lastUpload(ctx: CoreContext, accountId: AccountId): AppleHealthL
  * don't read as ISO 8601 with a UTC offset, or that ends before it starts,
  * is skipped and counted with the lines the server couldn't read. One that
  * ends more than 14 days before now, or starts after now, is left out.
+ * Answers the counts and when the newest sleep sample kept ends.
  */
 export function uploadAppleHealth(
   ctx: CoreContext,
@@ -104,6 +105,7 @@ export function uploadAppleHealth(
 ): AppleHealthUploadResult {
   const now = ctx.clock.now();
   const counted = { sleep: 0, mindful: 0 };
+  let newestSleepEnd: Date | null = null;
   let skippedLines = upload.unreadableLines;
   const keep = ctx.db.prepare(
     `INSERT INTO apple_health_sample (account_id, type, start_at, end_at, value, source, received_at)
@@ -128,6 +130,7 @@ export function uploadAppleHealth(
       now.toISOString(),
     );
     counted[type]++;
+    if (type === "sleep" && (newestSleepEnd === null || end.getTime() > newestSleepEnd.getTime())) newestSleepEnd = end;
   }
   ctx.db
     .prepare(
@@ -137,7 +140,13 @@ export function uploadAppleHealth(
     )
     .run(now.toISOString(), counted.sleep, counted.mindful, accountId);
   judgeNights(ctx, "apple_health", now, (account, from) => appleHealthSessions(ctx, account, from), accountId);
-  return { sleepSamples: counted.sleep, mindfulSessions: counted.mindful, skippedLines };
+  return {
+    sleepSamples: counted.sleep,
+    mindfulSessions: counted.mindful,
+    skippedLines,
+    newestSleepEnd,
+    timezone: accountRow(ctx, accountId).timezone,
+  };
 }
 
 /**
