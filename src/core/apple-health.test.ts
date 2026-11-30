@@ -184,13 +184,20 @@ describe("an upload", () => {
 
     const result = await upload(
       owner,
-      sleepSample("Mon 23:00", "Tue 02:00", "Core"),
       sleepSample("Tue 02:00", "Tue 06:30", "Deep"),
+      sleepSample("Mon 23:00", "Tue 02:00", "Core"),
       { type: "Mindful", start: isoText("Mon 12:00"), end: isoText("Mon 12:10"), value: "", source: "Calm" },
       { type: "steps", start: isoText("Mon 12:00"), end: isoText("Mon 12:10"), value: "300", source: "iPhone" },
     );
 
-    expect(result).toEqual({ sleepSamples: 2, mindfulSessions: 1, skippedLines: 0 });
+    // The newest sleep sample is the one that ends last, whatever the order sent, read on the owner's timezone.
+    expect(result).toEqual({
+      sleepSamples: 2,
+      mindfulSessions: 1,
+      skippedLines: 0,
+      newestSleepEnd: s.at("Tue 06:30"),
+      timezone: "America/New_York",
+    });
     expect(owner.appleHealth()).toEqual({
       connected: true,
       lastUpload: { at: s.at("Tue 09:00"), sleepSamples: 2, mindfulSessions: 1 },
@@ -214,7 +221,7 @@ describe("an upload", () => {
       unreadableLines: 2,
     });
 
-    expect(result).toEqual({ sleepSamples: 1, mindfulSessions: 0, skippedLines: 5 });
+    expect(result).toMatchObject({ sleepSamples: 1, mindfulSessions: 0, skippedLines: 5 });
   });
 
   test("a sample that ended more than 14 days before it, or starts after it, is left out", async () => {
@@ -229,7 +236,13 @@ describe("an upload", () => {
       sleepSample("Tue+2 09:01", "Tue+2 10:00"), // still to come
     );
 
-    expect(result).toEqual({ sleepSamples: 1, mindfulSessions: 0, skippedLines: 0 });
+    // The sample left out isn't the newest: it wasn't kept.
+    expect(result).toMatchObject({
+      sleepSamples: 1,
+      mindfulSessions: 0,
+      skippedLines: 0,
+      newestSleepEnd: s.at("Tue+0 09:00"),
+    });
     expect(storedSamples(s)).toBe(1);
   });
 
@@ -242,7 +255,7 @@ describe("an upload", () => {
     await upload(owner, sample, sample);
     const again = await upload(owner, sleepSample("2026-01-05T20:00:00-08:00", "2026-01-06T03:00:00-08:00"));
 
-    expect(again).toEqual({ sleepSamples: 1, mindfulSessions: 0, skippedLines: 0 });
+    expect(again).toMatchObject({ sleepSamples: 1, mindfulSessions: 0, skippedLines: 0 });
     expect(storedSamples(s)).toBe(1);
     // Another value or source is another sample.
     await upload(
@@ -259,7 +272,7 @@ describe("an upload", () => {
     const pactId = await createPact("00:00");
     s.setClockTo("Tue 09:00");
 
-    await upload(owner, {
+    const result = await upload(owner, {
       type: "mindful",
       start: isoText("Mon 22:00"),
       end: isoText("Tue 06:00"),
@@ -268,6 +281,8 @@ describe("an upload", () => {
     });
 
     expect(night(owner, pactId, s.date("Mon"))).toBe("not-judged");
+    // A mindful session isn't sleep: with no sleep samples, there's no newest.
+    expect(result).toMatchObject({ sleepSamples: 0, mindfulSessions: 1, newestSleepEnd: null });
   });
 });
 

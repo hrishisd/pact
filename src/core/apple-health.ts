@@ -96,6 +96,7 @@ export function lastUpload(ctx: CoreContext, accountId: AccountId): AppleHealthL
  * don't read as ISO 8601 with a UTC offset, or that ends before it starts,
  * is skipped and counted with the lines the server couldn't read. One that
  * ends more than 14 days before now, or starts after now, is left out.
+ * Answers the counts and when the newest sleep sample kept ends.
  */
 export function uploadAppleHealth(
   ctx: CoreContext,
@@ -104,6 +105,7 @@ export function uploadAppleHealth(
 ): AppleHealthUploadResult {
   const now = ctx.clock.now();
   const counted = { sleep: 0, mindful: 0 };
+  let newestSleepEnd: Date | null = null;
   let skippedLines = upload.unreadableLines;
   const keep = ctx.db.prepare(
     `INSERT INTO apple_health_sample (account_id, type, start_at, end_at, value, source, received_at)
@@ -128,6 +130,7 @@ export function uploadAppleHealth(
       now.toISOString(),
     );
     counted[type]++;
+    if (type === "sleep" && (newestSleepEnd === null || end.getTime() > newestSleepEnd.getTime())) newestSleepEnd = end;
   }
   ctx.db
     .prepare(
@@ -137,7 +140,18 @@ export function uploadAppleHealth(
     )
     .run(now.toISOString(), counted.sleep, counted.mindful, accountId);
   judgeNights(ctx, "apple_health", now, (account, from) => appleHealthSessions(ctx, account, from), accountId);
-  return { sleepSamples: counted.sleep, mindfulSessions: counted.mindful, skippedLines };
+  // Sign-in sets every account's timezone, "UTC" when the browser sent none.
+  const timezone = ctx.one<{ timezone: string | null }>(
+    `SELECT timezone FROM account WHERE id = ?`,
+    accountId,
+  )?.timezone;
+  return {
+    sleepSamples: counted.sleep,
+    mindfulSessions: counted.mindful,
+    skippedLines,
+    newestSleepEnd,
+    timezone: timezone ?? "UTC",
+  };
 }
 
 /**

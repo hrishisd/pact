@@ -85,7 +85,7 @@ printf '%s\n' \
   'sleep|2026-11-26T03:20:00-05:00|2026-11-26T07:00:00-05:00|Deep|Oura' \
   'mindful|2026-11-26T08:00:00-05:00|2026-11-26T08:10:00-05:00||Calm' |
   curl -s --data-binary @- "http://localhost:5173/api/apple-health/samples?key=KEY"
-# Pact got 2 sleep samples and 1 mindful session.
+# Pact got 2 sleep samples and 1 mindful session. The newest sleep sample ends Thu Nov 26, 7:00am.
 ```
 
 - Each line is `type|start|end|value|source`, dates in ISO 8601 with an offset. JSON works too: `-H 'Content-Type: application/json' -d '{"samples":[{"type":"sleep","start":"…","end":"…","value":"Core","source":"Oura"}]}'`. The key can go in `-H "Authorization: Bearer KEY"` instead of the query.

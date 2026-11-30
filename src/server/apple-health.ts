@@ -4,6 +4,7 @@
 // judges what the samples say; this only reads their shape.
 
 import { APPLE_HEALTH_MAX_LINES } from "../shared/api.ts";
+import { formatDayTime } from "../shared/format.ts";
 import type { AppleHealthSampleFields, AppleHealthUpload, AppleHealthUploadResult } from "../shared/types.ts";
 import { object, string, type Parser } from "./parse.ts";
 
@@ -70,12 +71,19 @@ const parseSamples = object<{ samples: unknown[] }>({ samples: (value) => (Array
 
 /**
  * The upload route's answer, which the Shortcut shows: "Pact got 14 sleep
- * samples and 2 mindful sessions." or "…, and skipped 2 lines it couldn't read."
+ * samples and 2 mindful sessions." or "…, and skipped 2 lines it couldn't
+ * read.", then, with a sleep sample, when the newest ends, so an upload
+ * missing last night stands out: "The newest sleep sample ends Fri Nov 27,
+ * 9:05am."
  */
 export function uploadText(result: AppleHealthUploadResult): string {
   const got = `Pact got ${count(result.sleepSamples, "sleep sample")} and ${count(result.mindfulSessions, "mindful session")}`;
-  if (result.skippedLines === 0) return `${got}.`;
-  return `${got}, and skipped ${count(result.skippedLines, "line")} it couldn't read.`;
+  const counts =
+    result.skippedLines === 0
+      ? `${got}.`
+      : `${got}, and skipped ${count(result.skippedLines, "line")} it couldn't read.`;
+  if (result.newestSleepEnd === null) return counts;
+  return `${counts} The newest sleep sample ends ${formatDayTime(result.newestSleepEnd.toISOString(), result.timezone)}.`;
 }
 
 /** The upload route's answer to a key it doesn't know, or none. */
