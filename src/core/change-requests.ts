@@ -20,7 +20,6 @@ import type {
   ChangeRequestResult,
   ChangeRequestView,
   ChangeStart,
-  ChangeTerms,
   CurrentTerms,
   LocalDate,
   PactChange,
@@ -461,7 +460,8 @@ export function checkedChange(
   const changeable = changeablePact(ctx, ownerId, pactId, now);
   if (!changeable.ok) return changeable;
   const { pact } = changeable;
-  if (!termsStand(ctx, pact, change.loaded)) return { ok: false, reason: "terms-changed" };
+  if (!isDeepStrictEqual(termsOf(currentTerms(ctx, pact)), change.loaded))
+    return { ok: false, reason: "terms-changed" };
   if (textTooLong(change.note)) return { ok: false, reason: "text-too-long" };
   const { note: _note, loaded: _loaded, ankiDeckId: newDeckId, ...terms } = change;
   // An Anki pact keeps its deck unless the change names another.
@@ -517,11 +517,6 @@ export function checkedChange(
     diffs,
     outcome: changeOutcome(ctx, pact, zone, before, after, diffs, now),
   };
-}
-
-/** Whether `loaded` are the pact's terms and reminders as they stand, as `termsOf` gives them. */
-function termsStand(ctx: CoreContext, pact: PactRow, loaded: ChangeTerms): boolean {
-  return isDeepStrictEqual(termsOf(currentTerms(ctx, pact)), loaded);
 }
 
 export function changeOutcome(

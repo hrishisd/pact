@@ -1691,8 +1691,6 @@ describe("change requests", () => {
     const stale = { ...pact, penaltyCents: 1000, loaded: { ...loaded, penaltyCents: 300 } };
     for (const path of [API_PATHS.changePact(pactId), API_PATHS.changePreview(pactId)]) {
       expect(await owner.post(path, stale)).toEqual({ status: 200, body: { ok: false, reason: "terms-changed" } });
-    }
-    for (const path of [API_PATHS.changePact(pactId), API_PATHS.changePreview(pactId)]) {
       for (const sent of [
         { ...pact, penaltyCents: "5", loaded },
         pact,
