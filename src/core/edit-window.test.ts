@@ -3,7 +3,7 @@
 
 import { describe, expect, test } from "vitest";
 import type { NewPact } from "../shared/types.ts";
-import { ownerWithAnki } from "./testing/anki-pact.ts";
+import { ankiPact, ITALIAN, ownerWithAnki } from "./testing/anki-pact.ts";
 import { bedtimePact, ownerWithOura } from "./testing/bedtime-pact.ts";
 import { cameraPact, MON_WED_FRI, ownerWithReviewers, photo } from "./testing/camera-pact.ts";
 import { scenario, type Scenario } from "./testing/scenario.ts";
@@ -221,6 +221,62 @@ describe("deleting a pact in its edit window", () => {
     await s.advanceTo("Mon 10:10");
     await s.advanceTo("Tue 00:00");
     expect(s.notifier.sentTo(reviewer)).toEqual([]);
+  });
+});
+
+describe("a day an Anki check judged in the edit window", () => {
+  /** An every-weekday Anki pact created at "Mon 10:00", whose Monday a check at "Mon 10:01" satisfied. */
+  async function satisfiedMonday(s: Scenario) {
+    const people = await ownerWithAnki(s);
+    s.ankiSource.setDeck(people.owner.id, { id: ITALIAN, name: "Italian", review: 7 });
+    ok(await people.owner.ankiDecks());
+    s.setClockTo("Mon 10:00");
+    const spanish = await people.createPact();
+    people.deckShows({}, s.date("Mon"), "Mon 10:01");
+    await people.owner.checkAnki();
+    expect(statusOn(people.owner, spanish, s.date("Mon"))).toBe("satisfied");
+    const edited = (options: Parameters<typeof ankiPact>[2]) => ankiPact(people.sam.id, people.reviewer, options);
+    return { ...people, spanish, edited };
+  }
+
+  test("an edit that takes the day off the schedule leaves it unjudged", async () => {
+    const s = scenario();
+    const { owner, spanish, edited } = await satisfiedMonday(s);
+
+    // The scenario's verdict check throws if Monday stays Satisfied on a pact with no Mondays.
+    expect(await owner.editPact(spanish, edited({ days: ["tue"] }))).toEqual({ ok: true });
+
+    // The pact page no longer has a Monday.
+    expect(statusOn(owner, spanish, s.date("Mon"))).toBeUndefined();
+  });
+
+  test("an edit that changes the deck judges the day again from the new deck", async () => {
+    const s = scenario();
+    const { owner, spanish, edited, deckShows } = await satisfiedMonday(s);
+
+    expect(await owner.editPact(spanish, edited({ ankiDeckId: ITALIAN }))).toEqual({ ok: true });
+    expect(statusOn(owner, spanish, s.date("Mon"))).toBe("not-judged");
+
+    deckShows({ review: 7 }, s.date("Mon"), "Mon 10:02", ITALIAN);
+    s.setClockTo("Mon 10:02");
+    await owner.checkAnki();
+    expect(statusOn(owner, spanish, s.date("Mon"))).toBe("not-judged");
+
+    deckShows({}, s.date("Mon"), "Mon 10:03", ITALIAN);
+    s.setClockTo("Mon 10:03");
+    await owner.checkAnki();
+    expect(statusOn(owner, spanish, s.date("Mon"))).toBe("satisfied");
+  });
+
+  test("an edit that keeps the deck and the day keeps it Satisfied", async () => {
+    const s = scenario();
+    const { owner, spanish, edited } = await satisfiedMonday(s);
+
+    expect(await owner.editPact(spanish, edited({ name: "Spanish every day", days: ["mon", "tue"] }))).toEqual({
+      ok: true,
+    });
+
+    expect(statusOn(owner, spanish, s.date("Mon"))).toBe("satisfied");
   });
 });
 
