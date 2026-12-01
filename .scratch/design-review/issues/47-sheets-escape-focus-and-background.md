@@ -1,6 +1,6 @@
 # Sheets: Escape closes every stacked sheet, and focus and screen readers reach what's behind
 
-Status: needs-triage
+Status: wontfix
 Blocked by: none
 
 From an outside audit of the code (finding F13, part a), checked in the real app in Chromium on 2026-11-22. Part b (buttons inside the Today card's link) is fixed.
@@ -36,3 +36,7 @@ Native `<dialog>` with `showModal` would do much of this, but jsdom implements n
 - [ ] While a sheet is open, `#root` is inert, and so is a lower sheet when two are open.
 - [ ] The existing Today Escape tests still pass.
 - [ ] A before/after keyboard walkthrough of a stacked pair (Add a reviewer, then Profile).
+
+## Comments
+
+Closed as won't fix on 2026-12-01 by the owner. Pact's users are on iPhones by touch, where none of this shows; it needs a hardware keyboard or a screen reader.
