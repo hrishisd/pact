@@ -267,6 +267,45 @@ describe("the pact page's at-once changes apply to the terms as they stand", () 
   });
 });
 
+describe("the Request change form sends the terms it loaded", () => {
+  const termsChanged = { ok: false, reason: "terms-changed" };
+
+  test("after an approved change, a change from terms loaded before it is refused, previewed or sent, and changes nothing", async () => {
+    const s = scenario();
+    const { owner, reviewer, second, gym } = await dailyGym(s);
+    // The form loads these terms; a reviewer then approves a lower penalty and second's removal elsewhere.
+    const loaded = termsOf(pactOf(owner, gym));
+    const sent = ok(
+      await owner.changePact(gym, changed(owner, gym, { penaltyCents: 200, reviewerIds: [reviewer.id] })),
+    );
+    await reviewer.decide(changeRequestIdOf(sent), { kind: "approve" });
+    const stale: PactChange = { ...loaded, name: "Morning gym", loaded };
+
+    expect(owner.changePreview(gym, stale)).toEqual(termsChanged);
+    expect(await owner.changePact(gym, stale)).toEqual(termsChanged);
+
+    expect(pactOf(owner, gym)).toMatchObject({
+      name: "Gym",
+      penaltyCents: 200,
+      reviewers: [{ id: reviewer.id, name: "reviewer" }],
+      newTerms: { appliesFrom: s.date("Fri") },
+    });
+    // Told once, when the edit window closed: never added back.
+    expect(s.notifier.sentTo(second, "picked-as-reviewer")).toHaveLength(1);
+    expect(reviewer.reviewQueue()).toEqual([]);
+  });
+
+  test("a reminder set from the pact page since it loaded counts too", async () => {
+    const s = scenario();
+    const { owner, gym } = await dailyGym(s);
+    const loaded = termsOf(pactOf(owner, gym));
+    ok(await owner.setReminders(gym, ["18:00"]));
+
+    expect(await owner.changePact(gym, { ...loaded, penaltyCents: 1000, loaded })).toEqual(termsChanged);
+    expect(pactOf(owner, gym)).toMatchObject({ penaltyCents: 500, reminders: ["18:00"] });
+  });
+});
+
 describe("reminders go off before the due time a waiting change request asks for, too", () => {
   const afterDueTime = { ok: false, reason: "reminder-after-due-time" };
 
@@ -591,7 +630,7 @@ describe("a relaxing change waits for a reviewer", () => {
     await s.advanceTo("Wed 12:00");
     const terms = termsOf(pactOf(owner, created.pactId));
 
-    expect(owner.changePreview(created.pactId, { ...terms, inBedBy: "00:30" })).toMatchObject({
+    expect(owner.changePreview(created.pactId, { ...terms, inBedBy: "00:30", loaded: terms })).toMatchObject({
       ok: true,
       preview: {
         changes: [
@@ -599,7 +638,7 @@ describe("a relaxing change waits for a reviewer", () => {
         ],
       },
     });
-    expect(owner.changePreview(created.pactId, { ...terms, inBedBy: "22:30" })).toMatchObject({
+    expect(owner.changePreview(created.pactId, { ...terms, inBedBy: "22:30", loaded: terms })).toMatchObject({
       ok: true,
       preview: {
         changes: [{ term: "in-bed-by", before: "23:00", after: "22:30", effect: "stricter" }],
@@ -904,8 +943,8 @@ describe("what can't be changed", () => {
     expect(await owner.addReviewers(gym, [])).toEqual(editWindowOpen);
     expect(await owner.setReminders(gym, ["18:00"])).toEqual(editWindowOpen);
     await s.advanceTo("Mon 10:00");
-    expect(await owner.changePact(gym, termsOf(pactOf(owner, gym)))).toEqual({ ok: false, reason: "nothing-changed" });
-    expect(owner.changePreview(gym, termsOf(pactOf(owner, gym)))).toEqual({
+    expect(await owner.changePact(gym, changed(owner, gym, {}))).toEqual({ ok: false, reason: "nothing-changed" });
+    expect(owner.changePreview(gym, changed(owner, gym, {}))).toEqual({
       ok: true,
       preview: { changes: [], outcome: { kind: "nothing" } },
     });
@@ -914,7 +953,7 @@ describe("what can't be changed", () => {
   test("someone else's pact is not found", async () => {
     const s = scenario();
     const { owner, reviewer, gym } = await dailyGym(s);
-    expect(await reviewer.changePact(gym, termsOf(pactOf(owner, gym)))).toEqual({
+    expect(await reviewer.changePact(gym, changed(owner, gym, {}))).toEqual({
       ok: false,
       reason: "pact-not-found",
     });

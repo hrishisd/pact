@@ -325,8 +325,10 @@ export interface AccountView {
    * the stricter parts apply now, to every occurrence not open yet (from
    * tomorrow, in the owner's timezone). While a change request or an approved
    * end waits, only the name, the reminders and added reviewers may change.
-   * The same checks as `createPact`, so a pact never has zero reviewers. A
-   * refusal changes nothing.
+   * The same checks as `createPact`, so a pact never has zero reviewers. The
+   * terms the form loaded (`change.loaded`) must be the pact's as they stand,
+   * or it's refused with `terms-changed`, so a form left open can't put back a
+   * term changed elsewhere since. A refusal changes nothing.
    */
   changePact(pactId: string, change: PactChange): Promise<ChangePactResult>;
   /**

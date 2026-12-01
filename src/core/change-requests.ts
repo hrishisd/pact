@@ -2,10 +2,12 @@
 // what a change would do, and deciding one. The rules for each term are in
 // `changes.ts`.
 
+import { isDeepStrictEqual } from "node:util";
 import { lastDayOf } from "../shared/schedules.ts";
 import { APP_PATHS } from "../shared/api.ts";
 import { addDays } from "../shared/calendar.ts";
 import { formatDate, listNames, termLabel } from "../shared/format.ts";
+import { termsOf } from "../shared/terms.ts";
 import type {
   AccountId,
   AddReviewersResult,
@@ -458,8 +460,10 @@ export function checkedChange(
   const changeable = changeablePact(ctx, ownerId, pactId, now);
   if (!changeable.ok) return changeable;
   const { pact } = changeable;
+  if (!isDeepStrictEqual(termsOf(currentTerms(ctx, pact)), change.loaded))
+    return { ok: false, reason: "terms-changed" };
   if (textTooLong(change.note)) return { ok: false, reason: "text-too-long" };
-  const { note: _note, ankiDeckId: newDeckId, ...terms } = change;
+  const { note: _note, loaded: _loaded, ankiDeckId: newDeckId, ...terms } = change;
   // An Anki pact keeps its deck unless the change names another.
   const ankiDeckId = pact.anki_deck_id === null ? undefined : (newDeckId ?? pact.anki_deck_id);
   const checked = checkedPact(

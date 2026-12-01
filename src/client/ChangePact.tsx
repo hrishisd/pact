@@ -7,11 +7,13 @@
 import { useEffect, useState } from "react";
 import type { Json } from "../shared/api.ts";
 import { isOncePerPeriod } from "../shared/schedules.ts";
+import { termsOf } from "../shared/terms.ts";
 import {
   MAX_TEXT_CHARS,
   type AppliesNow,
   type ChangePactRefusal,
   type ChangePreview,
+  type ChangeTerms,
   type CreatePactRefusal,
   type PactChange,
   type PactTerms,
@@ -65,6 +67,7 @@ const REFUSALS: Record<Exclude<ChangePactRefusal, CreatePactRefusal>, string> = 
     "Ending this pact is approved. Until it ends, you can only change the name and reminders, or add reviewers.",
   "pact-started": "It has already started, so the start date can't change.",
   "schedule-kind-fixed": "You can't change the type of schedule. Create a new pact instead.",
+  "terms-changed": "This pact changed since you opened this form. Check it and send again.",
   "nothing-changed": "Nothing changed yet.",
 };
 
@@ -84,23 +87,49 @@ export function ChangePact({
   onDone: () => void;
   onInvite: () => void;
 }) {
-  const { state } = useLoad(() => api.pact(pactId));
+  const { state, reload } = useLoad(() => api.pact(pactId));
+  // Set once the core says the pact changed since the form loaded it: the form then opens afresh on the pact as it is now.
+  const [changedSince, setChangedSince] = useState(false);
+  const termsChanged = () => {
+    setChangedSince(true);
+    void reload();
+  };
   return (
     <LoadedFound
       state={state}
       what="This pact"
       notFound={{ title: "Pact not found", body: "It isn't one of your pacts." }}
     >
-      {({ pact }) => <ChangeForm pact={pact} onDone={onDone} onInvite={onInvite} />}
+      {({ pact }) => (
+        <>
+          {changedSince && (
+            <div className="alert amber" role="status">
+              {REFUSALS["terms-changed"]}
+            </div>
+          )}
+          <ChangeForm
+            // Other terms open the form afresh, from them.
+            key={JSON.stringify(termsOf(pact))}
+            pact={pact}
+            onTermsChanged={termsChanged}
+            onDone={onDone}
+            onInvite={onInvite}
+          />
+        </>
+      )}
     </LoadedFound>
   );
 }
 
-/** The form's terms and note as the core takes them, or what stops them being sent. */
-function changeOf(form: Form, note: string): PactChange | { problem: "no-amount" | "no-recipient" } {
+/** The form's terms and note as the core takes them, with the terms it `loaded`, or what stops them being sent. */
+function changeOf(
+  form: Form,
+  note: string,
+  loaded: ChangeTerms,
+): PactChange | { problem: "no-amount" | "no-recipient" } {
   const terms = termsOfForm(form);
   if ("problem" in terms) return terms;
-  return { ...terms, ...(note.trim() !== "" && { note }) };
+  return { ...terms, loaded, ...(note.trim() !== "" && { note }) };
 }
 
 type Verdict =
@@ -112,7 +141,20 @@ type Verdict =
 /** How long typing pauses before the verdict is asked for again. */
 const PREVIEW_DELAY_MS = 250;
 
-function ChangeForm({ pact, onDone, onInvite }: { pact: Pact; onDone: () => void; onInvite: () => void }) {
+function ChangeForm({
+  pact,
+  onTermsChanged,
+  onDone,
+  onInvite,
+}: {
+  pact: Pact;
+  /** The core refused the change because the pact changed since it loaded: load it again. */
+  onTermsChanged: () => void;
+  onDone: () => void;
+  onInvite: () => void;
+}) {
+  // The terms as loaded: the form's key, so they stay as they were when it opened.
+  const loaded = termsOf(pact);
   const [form, setForm] = useState<Form>(() => formOf(pact));
   const [note, setNote] = useState("");
   const [step, setStep] = useState<FormStep | null>(null);
@@ -126,6 +168,7 @@ function ChangeForm({ pact, onDone, onInvite }: { pact: Pact; onDone: () => void
   } = useSend(
     async (sent: PactChange) => {
       const result = await api.changePact(pact.id, sent);
+      if (!result.ok && result.reason === "terms-changed") onTermsChanged();
       if (!result.ok) return REFUSAL_TEXT[result.reason];
       onDone();
     },
@@ -135,7 +178,7 @@ function ChangeForm({ pact, onDone, onInvite }: { pact: Pact; onDone: () => void
   );
   const update = (change: Partial<Form>) => setForm((f) => ({ ...f, ...change }));
 
-  const change = changeOf(form, "");
+  const change = changeOf(form, "", loaded);
   const key = JSON.stringify(change);
   useEffect(() => {
     if ("problem" in change) return setVerdict({ kind: "refused", text: REFUSAL_TEXT[change.problem] });
@@ -144,6 +187,7 @@ function ChangeForm({ pact, onDone, onInvite }: { pact: Pact; onDone: () => void
       api.changePreview(pact.id, change).then(
         (result) => {
           if (!current) return;
+          if (!result.ok && result.reason === "terms-changed") onTermsChanged();
           setVerdict(
             result.ok
               ? { kind: "loaded", preview: result.preview }
@@ -160,7 +204,7 @@ function ChangeForm({ pact, onDone, onInvite }: { pact: Pact; onDone: () => void
   }, [key]);
 
   const send = () => {
-    const sent = changeOf(form, note);
+    const sent = changeOf(form, note, loaded);
     if (!("problem" in sent)) sendChange(sent);
   };
 

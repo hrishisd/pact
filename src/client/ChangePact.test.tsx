@@ -1,6 +1,13 @@
 import { screen, within } from "@testing-library/react";
-import { expect, test, vi } from "vitest";
-import type { ChangePreviewResponse, FriendsResponse, Json, RecipientsResponse } from "../shared/api.ts";
+import { describe, expect, test, vi } from "vitest";
+import type {
+  ChangePactResponse,
+  ChangePreviewResponse,
+  FriendsResponse,
+  Json,
+  RecipientsResponse,
+} from "../shared/api.ts";
+import { termsOf } from "../shared/terms.ts";
 import type { AppliesNow, PactTerms } from "../shared/types.ts";
 import { ChangePact, nowLine } from "./ChangePact.tsx";
 import { answers, cameraPact, onOurSide, renderWithUser, stubApi } from "./testing/render.tsx";
@@ -64,6 +71,65 @@ test("a refused change offers its button again, with why", async () => {
   expect(await screen.findByText("This pact has ended.")).toBeTruthy();
   expect(onDone).not.toHaveBeenCalled();
   expect((apply as HTMLButtonElement).disabled).toBe(false);
+});
+
+describe("terms changed since the form opened", () => {
+  const changedSince = "This pact changed since you opened this form. Check it and send again.";
+  const before = cameraPact();
+  const after = { ...cameraPact(), penaltyCents: 200 };
+  const termsChanged = { ok: false, reason: "terms-changed" } as const;
+
+  /** The Penalty row's value. */
+  const penaltyShown = async () =>
+    (await screen.findByText("Penalty", { selector: "dt" })).closest("div")!.querySelector("dd")!.textContent;
+
+  test("a send refused for it reloads the pact, says so, and sends the new terms as loaded next time", async () => {
+    const spies = stubApi({
+      pact: answers({ ok: true, pact: before }, { ok: true, pact: after }),
+      friends: answers([]),
+      recipients: answers([]),
+      changePreview: answers(APPLIES_NOW),
+      changePact: answers<ChangePactResponse>(termsChanged, { ok: true, outcome: { kind: "at-once" } }),
+    });
+    const onDone = vi.fn();
+    const { user } = renderChangePact(onDone);
+    const apply = await screen.findByRole("button", { name: "Apply change" });
+    await vi.waitFor(() => expect((apply as HTMLButtonElement).disabled).toBe(false));
+    expect(spies.changePreview).toHaveBeenLastCalledWith("gym", expect.objectContaining({ loaded: termsOf(before) }));
+    await user.click(apply);
+
+    expect(await screen.findByText(changedSince)).toBeTruthy();
+    expect(spies.pact).toHaveBeenCalledTimes(2);
+    await vi.waitFor(async () => expect(await penaltyShown()).toBe("$2 per miss"));
+    expect(onDone).not.toHaveBeenCalled();
+
+    const again = await screen.findByRole("button", { name: "Apply change" });
+    await vi.waitFor(() => expect((again as HTMLButtonElement).disabled).toBe(false));
+    await user.click(again);
+    expect(spies.changePact).toHaveBeenLastCalledWith(
+      "gym",
+      expect.objectContaining({ penaltyCents: 200, loaded: termsOf(after) }),
+    );
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
+  test("a preview refused for it reloads the pact and says so too", async () => {
+    const spies = stubApi({
+      pact: answers({ ok: true, pact: before }, { ok: true, pact: after }),
+      friends: answers([]),
+      recipients: answers([]),
+      changePreview: answers<ChangePreviewResponse>(termsChanged, APPLIES_NOW),
+    });
+    renderChangePact();
+
+    expect(await screen.findByText(changedSince)).toBeTruthy();
+    await vi.waitFor(async () => expect(await penaltyShown()).toBe("$2 per miss"));
+    expect(spies.pact).toHaveBeenCalledTimes(2);
+    await vi.waitFor(() =>
+      expect(spies.changePreview).toHaveBeenLastCalledWith("gym", expect.objectContaining({ loaded: termsOf(after) })),
+    );
+    expect(await screen.findByText(/Applies now/)).toBeTruthy();
+  });
 });
 
 test.each<[AppliesNow[], string]>([

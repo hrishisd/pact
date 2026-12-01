@@ -18,10 +18,11 @@ export function pactOf(owner: AccountHandle, pactId: string) {
 
 /**
  * The pact's terms as they stand, with `change` made, as the Request change
- * form sends them. A key set to undefined in `change` removes that term.
+ * form sends them, loaded now. A key set to undefined in `change` removes that term.
  */
 export function changed(owner: AccountHandle, pactId: string, change: Partial<PactChange>): PactChange {
-  const terms: Record<string, unknown> = { ...termsOf(pactOf(owner, pactId)), ...change };
+  const loaded = termsOf(pactOf(owner, pactId));
+  const terms: Record<string, unknown> = { ...loaded, loaded, ...change };
   for (const key of Object.keys(terms)) if (terms[key] === undefined) delete terms[key];
   return terms as unknown as PactChange;
 }

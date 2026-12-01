@@ -963,11 +963,12 @@ export class Checks {
     ]);
     for (const pact of pacts) {
       if (pact.stage !== "active" || pact.editWindowClosesAt !== null) continue;
-      const preview = who.changePreview(pact.id, termsOf(pact));
+      const terms = termsOf(pact);
+      const preview = who.changePreview(pact.id, { ...terms, loaded: terms });
       if (preview.ok ? preview.preview.outcome.kind !== "nothing" : !fine.has(preview.reason)) {
         fail(
           "current-terms-are-valid",
-          `${who.name}'s ${pact.name}, sent as it stands, answers ${show(preview)}; terms ${show(termsOf(pact))}`,
+          `${who.name}'s ${pact.name}, sent as it stands, answers ${show(preview)}; terms ${show(terms)}`,
         );
       }
     }
