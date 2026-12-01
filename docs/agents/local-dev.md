@@ -24,6 +24,7 @@ The `fnm` and iCloud notes apply to the owner's Mac. A cloud session has Node on
 - `playwright.config.ts` builds the client and starts the server in development (`npm start`) on port 3100 with a fresh database in the system temp directory (`pact-e2e/`), so it doesn't touch the dev database or a dev server on 3000 and 5173.
 - `@playwright/test` is pinned to the machine's Playwright (1.63.0), whose Chromium is preinstalled. Elsewhere, `npx playwright install chromium` once.
 - A failure keeps a trace in `test-results/`: `npx playwright show-trace test-results/<test>/trace.zip`.
+- To drive a browser by hand (look at a screen, click through a flow), use the Playwright plugin's browser tools against http://localhost:5173 and the dev sign-in below. It writes page snapshots to `.playwright-mcp/`, which git ignores.
 
 ### Moving the dev server's clock
 

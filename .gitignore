@@ -64,6 +64,7 @@ coverage/
 .nyc_output/
 playwright-report/
 test-results/
+.playwright-mcp/
 
 # Local databases
 *.sqlite
