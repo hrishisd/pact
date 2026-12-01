@@ -11,13 +11,11 @@
 
 import { describe, expect, test } from "vitest";
 import { WEEKDAYS, type PactChange } from "../shared/types.ts";
-import { ankiPact, ownerWithAnki, SPANISH } from "./testing/anki-pact.ts";
+import { ankiPact, ITALIAN, ownerWithAnki, SPANISH } from "./testing/anki-pact.ts";
 import { OperatorAlerted } from "./ports.ts";
 import { failOnCall } from "./testing/fakes.ts";
 import { scenario, type Scenario } from "./testing/scenario.ts";
 import { cards, dayOn, ok, pactOf, statusOn } from "./testing/queries.ts";
-
-const ITALIAN = "1700000000002";
 
 describe("connecting AnkiWeb", () => {
   test("Profile lists the connection once the owner connects", async () => {

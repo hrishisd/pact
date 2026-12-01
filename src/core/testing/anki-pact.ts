@@ -7,6 +7,7 @@ import { ok } from "./queries.ts";
 
 /** The deck every scenario's pact is on, unless it says otherwise. */
 export const SPANISH = "1700000000001";
+export const ITALIAN = "1700000000002";
 
 /**
  * An owner in New York (the operator "owner", or `signedIn`) with AnkiWeb

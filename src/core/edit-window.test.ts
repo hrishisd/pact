@@ -3,7 +3,7 @@
 
 import { describe, expect, test } from "vitest";
 import type { NewPact } from "../shared/types.ts";
-import { ankiPact, ownerWithAnki } from "./testing/anki-pact.ts";
+import { ankiPact, ITALIAN, ownerWithAnki } from "./testing/anki-pact.ts";
 import { bedtimePact, ownerWithOura } from "./testing/bedtime-pact.ts";
 import { cameraPact, MON_WED_FRI, ownerWithReviewers, photo } from "./testing/camera-pact.ts";
 import { scenario, type Scenario } from "./testing/scenario.ts";
@@ -225,8 +225,6 @@ describe("deleting a pact in its edit window", () => {
 });
 
 describe("a day an Anki check judged in the edit window", () => {
-  const ITALIAN = "1700000000002";
-
   /** An every-weekday Anki pact created at "Mon 10:00", whose Monday a check at "Mon 10:01" satisfied. */
   async function satisfiedMonday(s: Scenario) {
     const people = await ownerWithAnki(s);
