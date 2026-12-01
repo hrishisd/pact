@@ -1,6 +1,6 @@
 # An edit in the window can leave a Satisfied Anki day on a day the pact no longer has
 
-Status: needs-triage
+Status: done
 Blocked by: none
 
 Found while checking an outside audit's finding about deleting a pact in its edit window (fixed in `deletePact`, `src/core/pacts.ts`, commit b99604d). Same root cause, in `editPact`.
@@ -21,7 +21,11 @@ Someone creates an Anki pact for every weekday, has already finished today's (Mo
 
 ## Acceptance criteria
 
-- [ ] A scenario: an Anki pact's Monday is satisfied by a check in the window, an edit to Tuesday only leaves no stored outcome for Monday, and the verdict check passes.
-- [ ] A scenario for an edit that changes the deck, with the behaviour decided (judged again from the new deck, or kept).
-- [ ] `docs/behaviour.md` (Edit window) says what an edit does to days already judged.
-- [ ] `npm run check` passes.
+- [x] A scenario: an Anki pact's Monday is satisfied by a check in the window, an edit to Tuesday only leaves no stored outcome for Monday, and the verdict check passes.
+- [x] A scenario for an edit that changes the deck, with the behaviour decided (judged again from the new deck, or kept).
+- [x] `docs/behaviour.md` (Edit window) says what an edit does to days already judged.
+- [x] `npm run check` passes.
+
+## Outcome
+
+`editPact` drops a day's whole occurrence row, not only its evidence, on a day the new schedule doesn't have or that hasn't opened (`removeOccurrences`, `src/core/pacts.ts`, which `deletePact` uses too). Decided for the deck: an edit that changes an Anki pact's deck drops every day judged from the old deck, and the next check judges it again from the new one; an edit that keeps the deck and the day keeps the outcome, so a rename doesn't have to reach AnkiWeb again before the due time. A Satisfied day sends no push, so judging it again sends none twice. Tests: `src/core/edit-window.test.ts`, "a day an Anki check judged in the edit window".

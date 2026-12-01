@@ -167,11 +167,13 @@ export function editPact(ctx: CoreContext, accountId: AccountId, pactId: string,
     moveOneTimeOccurrence(ctx, pactId, row.first_occurrence, checked.terms.firstOccurrence);
     return { ok: true };
   }
-  // Evidence stays only on a day the new schedule has, and that has opened:
-  // a photo sent for a One-time occurrence is not evidence for a later Fixed day.
+  // A day keeps its evidence and outcome only if the new schedule has it and it has opened:
+  // a photo sent for a One-time occurrence is not evidence for a later Fixed day. A new deck
+  // drops every day an Anki check judged from the old one, for the next check to judge again.
   const { between } = occurrences(checked.terms, checked.timezone);
   const now = ctx.clock.now().getTime();
-  removeEvidence(ctx, pactId, (date) => !between(date, date).some((o) => o.opensAt.getTime() <= now));
+  const deckChanged = checked.ankiDeckId !== row.anki_deck_id;
+  removeOccurrences(ctx, pactId, (date) => deckChanged || !between(date, date).some((o) => o.opensAt.getTime() <= now));
   return { ok: true };
 }
 
@@ -183,8 +185,7 @@ export function deletePact(ctx: CoreContext, accountId: AccountId, pactId: strin
   // Satisfied and a night's first sleep. It has no penalty, since nothing is due
   // within an hour of creation, and no excuse, vacation or change request, which the
   // window refuses.
-  removeEvidence(ctx, pactId, () => true);
-  ctx.db.prepare(`DELETE FROM occurrence WHERE pact_id = ?`).run(pactId);
+  removeOccurrences(ctx, pactId, () => true);
   ctx.db.prepare(`DELETE FROM reminder_sent WHERE pact_id = ?`).run(pactId);
   ctx.db.prepare(`DELETE FROM pact_reviewer WHERE pact_id = ?`).run(pactId);
   ctx.db.prepare(`DELETE FROM pact_earlier_timezone WHERE pact_id = ?`).run(pactId);
@@ -524,16 +525,22 @@ export function setReviewers(ctx: CoreContext, pactId: string, reviewerIds: Acco
   }
 }
 
-/** Removes the pact's evidence on the dates `removed` picks, and those occurrences, none of them judged. */
-export function removeEvidence(ctx: CoreContext, pactId: string, removed: (date: LocalDate) => boolean): void {
-  const rows = ctx.all<{
-    id: string;
-    occurrence_date: LocalDate;
-  }>(`SELECT id, occurrence_date FROM evidence WHERE pact_id = ?`, pactId);
-  for (const { id, occurrence_date } of rows.filter((row) => removed(row.occurrence_date))) {
-    ctx.db.prepare(`DELETE FROM evidence_photo WHERE evidence_id = ?`).run(id);
-    ctx.db.prepare(`DELETE FROM evidence WHERE id = ?`).run(id);
-    ctx.db.prepare(`DELETE FROM occurrence WHERE pact_id = ? AND date = ?`).run(pactId, occurrence_date);
+/**
+ * Deletes the pact's occurrences dated where `removed` says, with their evidence: an
+ * outcome, a night's first sleep and an Anki check's result go with the row. Only for a
+ * pact in its edit window, which has no penalty to delete.
+ */
+function removeOccurrences(ctx: CoreContext, pactId: string, removed: (date: LocalDate) => boolean): void {
+  const rows = ctx.all<{ date: LocalDate }>(`SELECT date FROM occurrence WHERE pact_id = ?`, pactId);
+  for (const { date } of rows.filter((row) => removed(row.date))) {
+    ctx.db
+      .prepare(
+        `DELETE FROM evidence_photo
+           WHERE evidence_id IN (SELECT id FROM evidence WHERE pact_id = ? AND occurrence_date = ?)`,
+      )
+      .run(pactId, date);
+    ctx.db.prepare(`DELETE FROM evidence WHERE pact_id = ? AND occurrence_date = ?`).run(pactId, date);
+    ctx.db.prepare(`DELETE FROM occurrence WHERE pact_id = ? AND date = ?`).run(pactId, date);
   }
 }
 
