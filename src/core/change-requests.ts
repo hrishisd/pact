@@ -2,10 +2,12 @@
 // what a change would do, and deciding one. The rules for each term are in
 // `changes.ts`.
 
+import { isDeepStrictEqual } from "node:util";
 import { lastDayOf } from "../shared/schedules.ts";
 import { APP_PATHS } from "../shared/api.ts";
 import { addDays } from "../shared/calendar.ts";
 import { formatDate, listNames, termLabel } from "../shared/format.ts";
+import { termsOf } from "../shared/terms.ts";
 import type {
   AccountId,
   AddReviewersResult,
@@ -18,6 +20,7 @@ import type {
   ChangeRequestResult,
   ChangeRequestView,
   ChangeStart,
+  ChangeTerms,
   CurrentTerms,
   LocalDate,
   PactChange,
@@ -458,8 +461,9 @@ export function checkedChange(
   const changeable = changeablePact(ctx, ownerId, pactId, now);
   if (!changeable.ok) return changeable;
   const { pact } = changeable;
+  if (!termsStand(ctx, pact, change.loaded)) return { ok: false, reason: "terms-changed" };
   if (textTooLong(change.note)) return { ok: false, reason: "text-too-long" };
-  const { note: _note, ankiDeckId: newDeckId, ...terms } = change;
+  const { note: _note, loaded: _loaded, ankiDeckId: newDeckId, ...terms } = change;
   // An Anki pact keeps its deck unless the change names another.
   const ankiDeckId = pact.anki_deck_id === null ? undefined : (newDeckId ?? pact.anki_deck_id);
   const checked = checkedPact(
@@ -512,6 +516,33 @@ export function checkedChange(
     after,
     diffs,
     outcome: changeOutcome(ctx, pact, zone, before, after, diffs, now),
+  };
+}
+
+/**
+ * Whether `loaded` are the pact's terms and reminders as they stand, as
+ * `termsOf` gives them: the same whatever order the reviewers, days and
+ * reminders come in, and a term left out the same as one left undefined.
+ */
+function termsStand(ctx: CoreContext, pact: PactRow, loaded: ChangeTerms): boolean {
+  return isDeepStrictEqual(comparable(termsOf(currentTerms(ctx, pact))), comparable(loaded));
+}
+
+function comparable(terms: ChangeTerms) {
+  const { schedule } = terms;
+  return {
+    name: terms.name,
+    description: terms.description,
+    inBedBy: terms.inBedBy ?? null,
+    dueBy: terms.dueBy ?? null,
+    startDate: terms.startDate ?? null,
+    endDate: terms.endDate ?? null,
+    schedule: schedule.kind === "fixed-days" ? { ...schedule, days: [...schedule.days].sort() } : schedule,
+    penaltyCents: terms.penaltyCents,
+    recipientId: terms.recipientId,
+    reviewerIds: [...terms.reviewerIds].sort(),
+    reminders: [...(terms.reminders ?? [])].sort(),
+    ankiDeckId: terms.ankiDeckId ?? null,
   };
 }
 

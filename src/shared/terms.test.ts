@@ -4,7 +4,7 @@ import {
   EVIDENCE_KINDS,
   type CurrentTerms,
   type EvidenceKind,
-  type PactChange,
+  type ChangeTerms,
   type PactTerms,
   type Schedule,
 } from "./types.ts";
@@ -13,9 +13,9 @@ type FullPact = CurrentTerms & Pick<PactTerms, "reminders">;
 
 /**
  * Which evidence kinds' changes carry each term. It names every key of
- * `PactChange`, so a new term won't compile until it's listed here.
+ * `ChangeTerms`, so a new term won't compile until it's listed here.
  */
-const KINDS_WITH: { [K in keyof Required<PactChange>]: EvidenceKind[] } = {
+const KINDS_WITH: { [K in keyof Required<ChangeTerms>]: EvidenceKind[] } = {
   name: ["camera", "oura", "anki", "apple_health"],
   description: ["camera", "oura", "anki", "apple_health"],
   inBedBy: ["oura", "apple_health"],
@@ -28,8 +28,6 @@ const KINDS_WITH: { [K in keyof Required<PactChange>]: EvidenceKind[] } = {
   penaltyCents: ["camera", "oura", "anki", "apple_health"],
   recipientId: ["camera", "oura", "anki", "apple_health"],
   reviewerIds: ["camera", "oura", "anki", "apple_health"],
-  // The owner's words for the reviewers, never a term of the pact.
-  note: [],
 };
 
 const shared = {

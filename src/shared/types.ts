@@ -1869,11 +1869,20 @@ export interface Health {
 }
 
 /**
- * The terms an owner sends to change a pact after its edit window: all of
- * them, changed or not, as the Request change form holds them. An optional
- * term left out is none, except the deck. The evidence kind never changes.
+ * A pact's terms and reminders as a change sends them: all of them, changed
+ * or not, as the Request change form holds them. An optional term left out is
+ * none, except the deck. The evidence kind never changes.
  */
-export type PactChange = Omit<NewPact, "evidenceKind"> & {
+export type ChangeTerms = Omit<NewPact, "evidenceKind">;
+
+/** The terms an owner sends to change a pact after its edit window, and the ones the form loaded. */
+export type PactChange = ChangeTerms & {
+  /**
+   * The terms as the form loaded them (`termsOf`). If the pact's differ now,
+   * the change is refused with `terms-changed`, so a form left open can't put
+   * back a term changed elsewhere since.
+   */
+  loaded: ChangeTerms;
   /** Why, for the reviewers, when part of it needs approval. Optional; trimmed, and a blank note is none. */
   note?: string;
 };
@@ -1997,6 +2006,8 @@ export type ChangePactRefusal =
   | "pact-started"
   /** Fixed days and Weekly count can't be swapped after the edit window: a new pact is needed. */
   | "schedule-kind-fixed"
+  /** The pact's terms or reminders differ from the ones the form loaded: something changed them since. */
+  | "terms-changed"
   | "nothing-changed";
 
 export type ChangePreviewResult = { ok: true; preview: ChangePreview } | { ok: false; reason: ChangePactRefusal };

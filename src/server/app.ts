@@ -19,7 +19,7 @@ import {
   MAX_EXCUSE_PHOTOS,
   NOTIFICATION_SETTINGS,
   WEEKDAYS,
-  type NewPact,
+  type ChangeTerms,
 } from "../shared/types.ts";
 import {
   API_PATHS,
@@ -929,7 +929,7 @@ const parseWeekStarts = object<WeekStartsRequestBody>({
 });
 
 /** The terms a new pact and a change share. */
-const PACT_TERMS: Fields<Omit<NewPact, "evidenceKind">> = {
+const PACT_TERMS: Fields<ChangeTerms> = {
   name: string,
   description: string,
   schedule,
@@ -945,7 +945,11 @@ const PACT_TERMS: Fields<Omit<NewPact, "evidenceKind">> = {
 };
 
 const parseNewPact = object<CreatePactRequest>({ evidenceKind: oneOf(EVIDENCE_KINDS), ...PACT_TERMS });
-const parsePactChange = object<ChangePactRequest>({ ...PACT_TERMS, note: optional(string) });
+const parsePactChange = object<ChangePactRequest>({
+  ...PACT_TERMS,
+  loaded: object(PACT_TERMS),
+  note: optional(string),
+});
 const parseRenamePact = object<RenamePactRequest>({ name: string });
 const parseAddReviewers = object<AddReviewersRequest>({ reviewerIds: arrayOf(string) });
 const parseSetReminders = object<SetRemindersRequest>({ reminders: arrayOf(string) });

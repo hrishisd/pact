@@ -363,8 +363,8 @@ export type WeekStartsResponse = Json<WeekStartsResult>;
 
 /**
  * POST /api/pacts/:id/change/preview and POST /api/pacts/:id/change: every
- * term, changed or not, and an optional note. A body of another shape is a
- * 400 "invalid-request"; the core's refusals are 200s.
+ * term, changed or not, the terms the form loaded, and an optional note. A
+ * body of another shape is a 400 "invalid-request"; the core's refusals are 200s.
  */
 export type ChangePactRequest = PactChange;
 export type ChangePreviewResponse = Json<ChangePreviewResult>;

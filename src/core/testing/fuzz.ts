@@ -817,9 +817,10 @@ export class World {
     return times.map((time, i) => `${addDays(schedule.deadline, -((b >>> 4) % 3) - i)}T${time}`);
   }
 
-  /** The pact's terms as they stand with one or two of them changed, as the Request change form sends them. */
+  /** The pact's terms as they stand with one or two of them changed, as the Request change form sends them, loaded now. */
   changeTo(who: AccountHandle, pact: PactTerms, a: number, b: number, c: number): PactChange {
-    const change: PactChange = { ...termsOf(pact) };
+    const loaded = termsOf(pact);
+    const change: PactChange = { ...loaded, loaded };
     const today = this.today(who);
     const one = (which: number, n: number) => {
       switch (which % 11) {
@@ -980,7 +981,7 @@ function describe(pact: NewPact | PactChange): string {
 }
 
 /** Only the terms `change` changes, old and new. */
-function describeChange(pact: PactTerms, change: PactChange): string {
+function describeChange(pact: PactTerms, { loaded: _loaded, ...change }: PactChange): string {
   const before = termsOf(pact) as unknown as Record<string, unknown>;
   const after = change as unknown as Record<string, unknown>;
   const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])];

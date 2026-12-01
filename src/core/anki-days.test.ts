@@ -10,6 +10,7 @@
 // York, the scenario's timezone.
 
 import { describe, expect, test } from "vitest";
+import { termsOf } from "../shared/terms.ts";
 import { WEEKDAYS, type PactChange } from "../shared/types.ts";
 import { ankiPact, ownerWithAnki, SPANISH } from "./testing/anki-pact.ts";
 import { OperatorAlerted } from "./ports.ts";
@@ -800,6 +801,7 @@ describe("changing an Anki pact after its edit window", () => {
         penaltyCents: 500,
         recipientId: sam.id,
         reviewerIds: [reviewer.id],
+        loaded: termsOf(pactOf(owner, pactId)),
       });
   }
 
@@ -1036,6 +1038,7 @@ describe("changing an Anki pact's deck", () => {
       penaltyCents: 500,
       recipientId: setUp.sam.id,
       reviewerIds: [setUp.reviewer.id],
+      loaded: termsOf(pactOf(setUp.owner, pactId)),
       ...terms,
     });
     const deckId = () => {

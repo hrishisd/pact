@@ -5,7 +5,7 @@
 import { parseDatedReminder } from "../shared/calendar.ts";
 import type { Json } from "../shared/api.ts";
 import { isBedtimeKind, isBedtimePact } from "../shared/evidence-kinds.ts";
-import type { EvidenceKind, PactChange, PactTerms, Schedule, Weekday } from "../shared/types.ts";
+import type { ChangeTerms, EvidenceKind, PactTerms, Schedule, Weekday } from "../shared/types.ts";
 import { termsOfKind, type Term } from "./change-terms.tsx";
 import { centsInputText, parseCents } from "./format.ts";
 
@@ -155,7 +155,7 @@ export function optionalTimes(form: Form): { dueBy?: string; startDate?: string;
  * change, or what stops them being sent: an amount that isn't one, or no
  * recipient picked.
  */
-export function termsOfForm(form: Form): Omit<PactChange, "note"> | { problem: "no-amount" | "no-recipient" } {
+export function termsOfForm(form: Form): ChangeTerms | { problem: "no-amount" | "no-recipient" } {
   const penaltyCents = parseCents(form.penalty);
   if (penaltyCents === null) return { problem: "no-amount" };
   if (form.recipientId === null) return { problem: "no-recipient" };

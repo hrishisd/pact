@@ -945,8 +945,9 @@ describe("pacts", () => {
     const pactId = await createPact();
     expect(await owner.put(API_PATHS.pact(pactId), fractional)).toEqual(created);
     s.setClockTo("Mon 09:11");
+    const loaded = await loadedTerms(owner, pactId);
     for (const path of [API_PATHS.changePact(pactId), API_PATHS.changePreview(pactId)]) {
-      const changed = await owner.post(path, fractional);
+      const changed = await owner.post(path, { ...fractional, loaded });
       expect({ path, ...changed }).toEqual({ path, ...created });
     }
   });
@@ -969,7 +970,7 @@ describe("pacts", () => {
 
     s.setClockTo("Tue 10:00");
     const { endDate: _endDate, ...rest } = times;
-    const change = { ...pact, ...rest, dueBy: "22:00" };
+    const change = { ...pact, ...rest, dueBy: "22:00", loaded: await loadedTerms(owner, pactId) };
     const preview = await owner.post(API_PATHS.changePreview(pactId), change);
     expect(preview).toEqual({ status: 200, body: serialized(core.changePreview(pactId, change)) });
   });
@@ -993,7 +994,11 @@ describe("pacts", () => {
     });
 
     s.setClockTo("Tue+1 10:00");
-    const lowered = { ...weekly, schedule: { kind: "weekly-count", target: 2 } } satisfies ChangePactRequest;
+    const lowered = {
+      ...weekly,
+      schedule: { kind: "weekly-count", target: 2 },
+      loaded: await loadedTerms(owner, pactId),
+    } satisfies ChangePactRequest;
     const preview = await owner.post(API_PATHS.changePreview(pactId), lowered);
     expect(preview).toEqual({ status: 200, body: serialized(core.changePreview(pactId, lowered)) });
   });
@@ -1026,7 +1031,11 @@ describe("pacts", () => {
     });
 
     s.setClockTo("Tue 10:00");
-    const later = { ...taxes, schedule: { ...taxes.schedule, deadline: "2026-01-09" } } satisfies ChangePactRequest;
+    const later = {
+      ...taxes,
+      schedule: { ...taxes.schedule, deadline: "2026-01-09" },
+      loaded: await loadedTerms(owner, pactId),
+    } satisfies ChangePactRequest;
     const preview = await owner.post(API_PATHS.changePreview(pactId), later);
     expect(preview).toEqual({ status: 200, body: serialized(core.changePreview(pactId, later)) });
   });
@@ -1043,7 +1052,8 @@ describe("pacts", () => {
     });
 
     s.setClockTo("Tue 10:00");
-    const changed = { ...pact, reminders: ["19:30"], penaltyCents: 1000 };
+    const loaded = await loadedTerms(owner, pactId);
+    const changed = { ...pact, reminders: ["19:30"], penaltyCents: 1000, loaded };
     const preview = await owner.post(API_PATHS.changePreview(pactId), changed);
     expect(preview).toEqual({ status: 200, body: serialized(core.changePreview(pactId, changed)) });
     const sent = await owner.post(API_PATHS.changePact(pactId), changed);
@@ -1052,7 +1062,7 @@ describe("pacts", () => {
       ok: true,
       pact: { reminders: ["19:30"] },
     });
-    const malformed = { ...pact, reminders: [7] };
+    const malformed = { ...pact, reminders: [7], loaded };
     expect(await owner.post(API_PATHS.changePact(pactId), malformed)).toEqual({
       status: 400,
       body: { error: "invalid-request" },
@@ -1081,6 +1091,13 @@ async function ownerWithPact() {
   // Past its edit window, when reviewers can see its evidence.
   setup.s.setClockTo("Mon 09:11");
   return { ...setup, pactId };
+}
+
+/** The pact's terms as the Request change form loads them. */
+async function loadedTerms(owner: Account, pactId: string) {
+  const page = await owner.get<PactResponse>(API_PATHS.pact(pactId));
+  if (!page.body.ok) throw new Error(page.body.reason);
+  return termsOf(page.body.pact);
 }
 
 describe("evidence", () => {
@@ -1618,7 +1635,12 @@ describe("vacations", () => {
 describe("change requests", () => {
   test("the owner previews and sends a change, sees it waiting, withdraws it, then asks to end the pact; the reviewer approves", async () => {
     const { owner, friend, pact, pactId } = await ownerWithPact();
-    const lower: ChangePactRequest = { ...pact, penaltyCents: 200, note: "Tight month" };
+    const lower: ChangePactRequest = {
+      ...pact,
+      penaltyCents: 200,
+      note: "Tight month",
+      loaded: await loadedTerms(owner, pactId),
+    };
 
     const preview = await owner.post<ChangePreviewResponse>(API_PATHS.changePreview(pactId), lower);
     expect(preview.body).toEqual({
@@ -1656,20 +1678,33 @@ describe("change requests", () => {
 
   test("the core's refusals are 200s; a body of another shape is a 400", async () => {
     const { s, owner, pact, pactId } = await ownerWithPact();
+    const loaded = await loadedTerms(owner, pactId);
 
-    expect(await owner.post(API_PATHS.changePact(pactId), { ...pact, reviewerIds: [] })).toEqual({
+    expect(await owner.post(API_PATHS.changePact(pactId), { ...pact, reviewerIds: [], loaded })).toEqual({
       status: 200,
       body: { ok: false, reason: "no-reviewers" },
     });
-    expect(await owner.post(API_PATHS.changePact(pactId), pact)).toEqual({
+    expect(await owner.post(API_PATHS.changePact(pactId), { ...pact, loaded })).toEqual({
       status: 200,
       body: { ok: false, reason: "nothing-changed" },
     });
+    const stale = { ...pact, penaltyCents: 1000, loaded: { ...loaded, penaltyCents: 300 } };
     for (const path of [API_PATHS.changePact(pactId), API_PATHS.changePreview(pactId)]) {
-      expect(await owner.post(path, { ...pact, penaltyCents: "5" })).toEqual({
-        status: 400,
-        body: { error: "invalid-request" },
-      });
+      expect(await owner.post(path, stale)).toEqual({ status: 200, body: { ok: false, reason: "terms-changed" } });
+    }
+    for (const path of [API_PATHS.changePact(pactId), API_PATHS.changePreview(pactId)]) {
+      for (const sent of [
+        { ...pact, penaltyCents: "5", loaded },
+        pact,
+        { ...pact, loaded: { ...loaded, reviewerIds: "friend" } },
+      ]) {
+        expect({ path, sent, ...(await owner.post(path, sent)) }).toEqual({
+          path,
+          sent,
+          status: 400,
+          body: { error: "invalid-request" },
+        });
+      }
     }
     for (const sent of [{ note: 5 }, ["note"], '"note"', null]) {
       const ended = await owner.post(API_PATHS.endPact(pactId), sent);
@@ -2640,7 +2675,7 @@ describe("connecting AnkiWeb", () => {
     const pactId = await createPact(anki);
     s.setClockTo("Wed 20:00");
 
-    const { evidenceKind: _kind, ...change } = { ...anki, ankiDeckId: "2" };
+    const { evidenceKind: _kind, ...change } = { ...anki, ankiDeckId: "2", loaded: await loadedTerms(owner, pactId) };
     const preview = await owner.post<ChangePreviewResponse>(API_PATHS.changePreview(pactId), change);
     expect(preview.body).toMatchObject({
       ok: true,
