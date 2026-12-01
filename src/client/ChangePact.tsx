@@ -101,15 +101,21 @@ export function ChangePact({
       notFound={{ title: "Pact not found", body: "It isn't one of your pacts." }}
     >
       {({ pact }) => (
-        <ChangeForm
-          // Other terms open the form afresh, from them.
-          key={JSON.stringify(termsOf(pact))}
-          pact={pact}
-          changedSince={changedSince}
-          onTermsChanged={termsChanged}
-          onDone={onDone}
-          onInvite={onInvite}
-        />
+        <>
+          {changedSince && (
+            <div className="alert amber" role="status">
+              {REFUSALS["terms-changed"]}
+            </div>
+          )}
+          <ChangeForm
+            // Other terms open the form afresh, from them.
+            key={JSON.stringify(termsOf(pact))}
+            pact={pact}
+            onTermsChanged={termsChanged}
+            onDone={onDone}
+            onInvite={onInvite}
+          />
+        </>
       )}
     </LoadedFound>
   );
@@ -137,14 +143,11 @@ const PREVIEW_DELAY_MS = 250;
 
 function ChangeForm({
   pact,
-  changedSince,
   onTermsChanged,
   onDone,
   onInvite,
 }: {
   pact: Pact;
-  /** The pact changed since the form first opened, so it was loaded again. */
-  changedSince: boolean;
   /** The core refused the change because the pact changed since it loaded: load it again. */
   onTermsChanged: () => void;
   onDone: () => void;
@@ -235,11 +238,6 @@ function ChangeForm({
 
   return (
     <>
-      {changedSince && (
-        <div className="alert amber" role="status">
-          {REFUSALS["terms-changed"]}
-        </div>
-      )}
       <p className="muted small">
         Change what you need, then send. Stricter changes apply on their own; anything looser goes to{" "}
         {listNames(reviewerNames)}.

@@ -519,31 +519,9 @@ export function checkedChange(
   };
 }
 
-/**
- * Whether `loaded` are the pact's terms and reminders as they stand, as
- * `termsOf` gives them: the same whatever order the reviewers, days and
- * reminders come in, and a term left out the same as one left undefined.
- */
+/** Whether `loaded` are the pact's terms and reminders as they stand, as `termsOf` gives them. */
 function termsStand(ctx: CoreContext, pact: PactRow, loaded: ChangeTerms): boolean {
-  return isDeepStrictEqual(comparable(termsOf(currentTerms(ctx, pact))), comparable(loaded));
-}
-
-function comparable(terms: ChangeTerms) {
-  const { schedule } = terms;
-  return {
-    name: terms.name,
-    description: terms.description,
-    inBedBy: terms.inBedBy ?? null,
-    dueBy: terms.dueBy ?? null,
-    startDate: terms.startDate ?? null,
-    endDate: terms.endDate ?? null,
-    schedule: schedule.kind === "fixed-days" ? { ...schedule, days: [...schedule.days].sort() } : schedule,
-    penaltyCents: terms.penaltyCents,
-    recipientId: terms.recipientId,
-    reviewerIds: [...terms.reviewerIds].sort(),
-    reminders: [...(terms.reminders ?? [])].sort(),
-    ankiDeckId: terms.ankiDeckId ?? null,
-  };
+  return isDeepStrictEqual(termsOf(currentTerms(ctx, pact)), loaded);
 }
 
 export function changeOutcome(

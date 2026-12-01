@@ -86,6 +86,14 @@ describe("termsOf", () => {
     expect(termsOf(FULL.anki)).toEqual({ ...common, dueBy: "02:00", ankiDeckId: "1700000000001" });
   });
 
+  test("lists the reviewers by id, whatever order their names put them in", () => {
+    const reviewers = [
+      { id: "account-3", name: "Ana" },
+      { id: "account-2", name: "Ben" },
+    ];
+    expect(termsOf({ ...FULL.camera, reviewers }).reviewerIds).toEqual(["account-2", "account-3"]);
+  });
+
   test("leaves out the dates and due-by time a pact doesn't have", () => {
     const terms = termsOf({ ...FULL.camera, startDate: null, endDate: null, dueBy: null });
     expect(terms).not.toHaveProperty("startDate");

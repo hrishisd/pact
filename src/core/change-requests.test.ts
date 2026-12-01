@@ -304,18 +304,6 @@ describe("the Request change form sends the terms it loaded", () => {
     expect(await owner.changePact(gym, { ...loaded, penaltyCents: 1000, loaded })).toEqual(termsChanged);
     expect(pactOf(owner, gym)).toMatchObject({ penaltyCents: 500, reminders: ["18:00"] });
   });
-
-  test("sent with the terms as they stand, in any order and with an absent term left undefined, it goes through", async () => {
-    const s = scenario();
-    const { owner, reviewer, second, gym } = await dailyGym(s);
-    const terms = termsOf(pactOf(owner, gym));
-    const loaded = { ...terms, reviewerIds: [second.id, reviewer.id], endDate: undefined, dueBy: undefined };
-
-    expect(await owner.changePact(gym, { ...terms, penaltyCents: 1000, loaded })).toMatchObject({
-      ok: true,
-      outcome: { kind: "stricter" },
-    });
-  });
 });
 
 describe("reminders go off before the due time a waiting change request asks for, too", () => {
