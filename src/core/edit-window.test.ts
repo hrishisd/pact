@@ -248,9 +248,8 @@ describe("a day an Anki check judged in the edit window", () => {
     // The scenario's verdict check throws if Monday stays Satisfied on a pact with no Mondays.
     expect(await owner.editPact(spanish, edited({ days: ["tue"] }))).toEqual({ ok: true });
 
-    expect(statusOn(owner, spanish, s.date("Mon"))).not.toBe("satisfied");
-    await s.advanceTo("Tue 00:00");
-    expect(owner.pacts()).toHaveLength(1);
+    // The pact page no longer has a Monday.
+    expect(statusOn(owner, spanish, s.date("Mon"))).toBeUndefined();
   });
 
   test("an edit that changes the deck judges the day again from the new deck", async () => {

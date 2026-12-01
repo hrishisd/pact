@@ -169,7 +169,7 @@ export function editPact(ctx: CoreContext, accountId: AccountId, pactId: string,
   }
   // A day keeps its evidence and outcome only if the new schedule has it and it has opened:
   // a photo sent for a One-time occurrence is not evidence for a later Fixed day. A new deck
-  // drops every day an Anki check judged from the old one, for the next check to judge again.
+  // drops every day, so a day judged from the old deck is judged again from the new one.
   const { between } = occurrences(checked.terms, checked.timezone);
   const now = ctx.clock.now().getTime();
   const deckChanged = checked.ankiDeckId !== row.anki_deck_id;
