@@ -837,6 +837,8 @@ describe("pacts", () => {
     const { s, owner, core, createPact } = await ownerWithFriend();
     const pactId = await createPact();
     await s.advanceTo("Tue 10:00");
+    // Taken off Missed, so Yesterday lists Monday.
+    await core.acceptMiss(pactId, s.date("Mon"));
 
     const today = await owner.get<TodayResponse>(API_PATHS.today);
 

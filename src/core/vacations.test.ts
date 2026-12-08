@@ -1758,13 +1758,16 @@ describe("Today during an approved vacation", () => {
     expect(cards(owner, "coming-up").map((card) => card.pactId)).toEqual([forms]);
   });
 
-  test("on Mon+2 Yesterday has no row for Bed's Sun+1 but keeps Read's, and the banner is gone", async () => {
+  test("on Mon+2 Bed's Sun+1 is nowhere, Read's shows on Missed (so not under Yesterday), and the banner is gone", async () => {
     const s = scenario();
     const { owner, bed, read } = await onVacationOverGymAndBed(s);
 
     await s.advanceTo("Mon+2 12:00");
 
-    expect(owner.today().yesterday.map((entry) => entry.pactId)).toEqual([read]);
+    expect(owner.today().yesterday).toEqual([]);
+    expect(cards(owner, "missed")).toContainEqual(
+      expect.objectContaining({ pactId: read, occurrenceDate: s.date("Sun+1") }),
+    );
     expect(occurrencesOnToday(owner)).not.toContainEqual({ pactId: bed, date: s.date("Sun+1") });
     // Tonight isn't on the vacation.
     expect(cards(owner, "automatic")).toEqual([
@@ -1793,7 +1796,7 @@ describe("Today during an approved vacation", () => {
 
     expect(owner.today()).not.toHaveProperty("vacations");
     expect(cards(owner, "to-do").map((card) => ("pactId" in card ? card.pactId : null))).toContain(gym);
-    expect(owner.today().yesterday.map((entry) => entry.pactId)).toContain(bed);
+    expect(occurrencesOnToday(owner)).toContainEqual({ pactId: bed, date: s.date("Tue+1") });
   });
 });
 

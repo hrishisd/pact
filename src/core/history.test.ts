@@ -215,6 +215,8 @@ describe("Yesterday on Today", () => {
     await reviewer.decide(await submit(owner, gym), { kind: "approve" });
     await excused(owner, reviewer, piano, s.date("Mon"), "Sick with the flu");
     await s.advanceTo("Tue 10:00");
+    // Taken off Missed, so Yesterday lists it.
+    await owner.acceptMiss(read, s.date("Mon"));
 
     expect(owner.today().yesterday).toEqual([
       {
@@ -239,6 +241,32 @@ describe("Yesterday on Today", () => {
         occurrence: missed(s, "Tue 00:00"),
       },
     ]);
+  });
+
+  test("leaves out a day on a Missed or No sleep data card", async () => {
+    const s = scenario();
+    const { owner, createPact } = await ownerWithReviewers(s);
+    const read = await createPact("Read", ["mon"]);
+    await s.advanceTo("Tue 10:00");
+
+    expect(owner.today().sections).toContainEqual({
+      kind: "missed",
+      cards: [expect.objectContaining({ pactId: read, occurrenceDate: s.date("Mon") })],
+    });
+    expect(owner.today().yesterday).toEqual([]);
+  });
+
+  test("leaves out last night while its No sleep data card shows", async () => {
+    const s = scenario();
+    const { owner, createPact } = await ownerWithOura(s);
+    const bed = await createPact("00:00");
+    await s.advanceTo("Tue 09:00");
+
+    expect(owner.today().sections).toContainEqual({
+      kind: "no-sleep-data",
+      cards: [expect.objectContaining({ pactId: bed, occurrenceDate: s.date("Mon") })],
+    });
+    expect(owner.today().yesterday).toEqual([]);
   });
 
   test("an occurrence still waiting for a reviewer says so", async () => {
@@ -288,8 +316,11 @@ describe("Yesterday on Today", () => {
     const end = ok(await owner.requestEnd(gym));
     await reviewer.decide(end.changeRequestId, { kind: "approve" });
     // Ended once Tuesday closed: Tuesday is still yesterday's on Wednesday, but there's no Wednesday on Thursday.
+    // Each Missed day is taken off Missed, so Yesterday lists it.
+    await owner.acceptMiss(gym, s.date("Mon"));
     expect(owner.today().yesterday.map((entry) => entry.occurrenceDate)).toEqual([s.date("Mon")]);
     await s.advanceTo("Wed 10:00");
+    await owner.acceptMiss(gym, s.date("Tue"));
     expect(owner.today().yesterday.map((entry) => entry.occurrenceDate)).toEqual([s.date("Tue")]);
     await s.advanceTo("Thu 10:00");
     expect(owner.today().yesterday).toEqual([]);

@@ -1,22 +1,23 @@
-// The Today tab: alerts, then what's open now (evidence to submit and bills
-// to pay), then recent misses, then what's coming up, then what's waiting for
-// approval. Evidence is submitted inline on a To do card; an excuse is filed
-// in the File excuse sheet, opened from a To do or Missed card or an alert; a
-// payment is recorded in the Record a payment sheet, opened from a bill's To
-// do card or an overdue alert. Last, Yesterday: how each pact due yesterday did.
+// The Today tab: alerts, then one-line rows under headings (Needs action,
+// Due today, This week, the later periods, Coming up), then what's waiting
+// for approval, then Yesterday: how each pact due yesterday did. Each row
+// leads with what a miss would cost, and has one action. Evidence is
+// submitted inline on a row; an excuse is filed in the File excuse sheet,
+// opened from a Needs action row or an alert; a payment is recorded in the
+// Record a payment sheet, opened from a bill's row or an overdue alert.
 // During an approved vacation, its banner comes after the alerts, and the
-// pacts it covers are gone from the sections.
+// pacts it covers are gone from the rows.
 //
 // A bedtime night whose sleep hasn't arrived yet comes first, as No Oura data
-// or No Apple Health data. While an Oura night's card is on screen, Today
+// or No Apple Health data. While an Oura night's row is on screen, Today
 // checks Oura now: when it opens, when the app comes back to the foreground,
 // and every 30 seconds. Pact can't reach an iPhone, so an Apple Health
-// night's card has Sync now, which runs the Pact Health Shortcut, and Today
+// night's row has Sync now, which runs the Pact Health Shortcut, and Today
 // loads again when the app comes back to the foreground. While an Anki day not
 // judged yet is on screen, Today checks AnkiWeb now when it opens and when the
 // app comes back to the foreground, so a deck just finished and synced clears.
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { API_PATHS, RUN_PACT_HEALTH_URL, type Json } from "../shared/api.ts";
 import {
   MAX_EVIDENCE_PHOTOS,
@@ -30,7 +31,9 @@ import {
   type SubmitEvidenceRefusal,
   type TodayAlert,
   type TodayAnkiCard,
+  type TodayAutomaticCard,
   type TodayBillCard,
+  type TodayComingUpCard,
   type TodayMissedCard,
   type TodayNoSleepDataCard,
   type TodaySection,
@@ -40,7 +43,7 @@ import {
   type PeriodKind,
   type PeriodProgress,
 } from "../shared/types.ts";
-import { dayCount } from "../shared/calendar.ts";
+import { addDays, dayCount } from "../shared/calendar.ts";
 import { AnkiConnectionAlert, AnkiDeckMissing } from "./anki.tsx";
 import { AppleHealthConnectionAlert, useReloadOnReturn } from "./apple-health.tsx";
 import { BEDTIME_TEXT, inBedText } from "./bedtime-text.ts";
@@ -48,7 +51,6 @@ import { api, failureText, uploadFailureText } from "./api.ts";
 import {
   ankiMissText,
   clockText,
-  clockTime,
   dateIn,
   dueDayOf,
   dateSpan,
@@ -70,7 +72,7 @@ import { datesText } from "./excuse-days.tsx";
 import { firstName, plural } from "./vacation-text.ts";
 import { ExcuseSheet } from "./ExcuseSheet.tsx";
 import { Yesterday } from "./history.tsx";
-import { CameraIcon } from "./icons.tsx";
+import { AutoIcon, CameraIcon } from "./icons.tsx";
 import { openItem, WaitingItemRow, type ItemOpeners } from "./item-page.tsx";
 import { usePhotoPicks } from "./photos.ts";
 import { VacationBanner } from "./VacationBanner.tsx";
@@ -192,19 +194,23 @@ export function Today({
             {today.vacations?.map((vacation) => (
               <VacationBanner key={vacation.id} vacation={vacation} />
             ))}
-            {today.sections.map((section) => (
-              <Section
-                key={section.kind}
-                section={section}
-                timezone={timezone}
-                now={now}
-                oura={oura}
-                anki={anki}
-                onOpenPact={onOpenPact}
-                onOpenLedger={onOpenLedger}
-                onFileExcuse={setExcusing}
-                onChanged={reload}
-              />
+            {headings(today.sections, today.date, timezone).map((heading) => (
+              <HeadingSection key={heading.title} heading={heading}>
+                {heading.items.map((item) => (
+                  <Item
+                    key={itemKey(item)}
+                    item={item}
+                    timezone={timezone}
+                    now={now}
+                    oura={oura}
+                    anki={anki}
+                    onOpenPact={onOpenPact}
+                    onOpenLedger={onOpenLedger}
+                    onFileExcuse={setExcusing}
+                    onChanged={reload}
+                  />
+                ))}
+              </HeadingSection>
             ))}
             {today.waiting.length > 0 && <Waiting items={today.waiting} onOpenItem={open} />}
             <Yesterday entries={today.yesterday} timezone={timezone} now={now} onOpenPact={onOpenPact} />
@@ -324,8 +330,137 @@ function useCheckNow(
   return { checking, unreachable, join };
 }
 
-function Section({
-  section,
+/** One pact or bill on Today, from the core's sections, before it goes under a heading. */
+type TodayItem =
+  | { kind: "no-sleep-data"; card: Json<TodayNoSleepDataCard> }
+  | { kind: "missed"; card: Json<TodayMissedCard> }
+  | { kind: "to-do"; card: Json<TodayToDoCard | TodayAnkiCard | TodayBillCard> }
+  | { kind: "automatic"; card: Json<TodayAutomaticCard> }
+  | { kind: "coming-up"; card: Json<TodayComingUpCard> };
+
+/** A heading on Today and its rows; `total` adds up the rows' amounts beside the title. */
+interface Heading {
+  title: string;
+  items: TodayItem[];
+  total: boolean;
+  /** Needs action: drawn in red. */
+  hot?: true;
+}
+
+/**
+ * The core's sections under Today's headings, empty ones left out. Needs
+ * action: No sleep data nights, then Missed days. Due today: what is due
+ * today, and tonight's bedtime, soonest first. This week: what else is due
+ * in the next 7 days, such as Weekly count weeks and Every 2 weeks and Once
+ * a month periods in their last 7 days. Then the later section, with
+ * anything due after that, under its title, and Coming up.
+ */
+function headings(sections: Json<TodaySection>[], date: LocalDate, timezone: string): Heading[] {
+  const needsAction: TodayItem[] = [];
+  const dueToday: Extract<TodayItem, { kind: "to-do" | "automatic" }>[] = [];
+  const thisWeek: TodayItem[] = [];
+  const later: Json<TodayToDoCard | TodayAnkiCard | TodayBillCard>[] = [];
+  const comingUp: TodayItem[] = [];
+  const weekEnds = addDays(date, 6);
+  for (const section of sections) {
+    switch (section.kind) {
+      case "no-sleep-data":
+        for (const card of section.cards) {
+          needsAction.push({ kind: section.kind, card });
+          // Tonight's deadline rides on last night's card: it's due today all the same.
+          if (card.tonight) {
+            const { name, pactId, penaltyCents } = card;
+            dueToday.push({
+              kind: "automatic",
+              card: { name, pactId, penaltyCents, editWindowClosesAt: null, ...card.tonight },
+            });
+          }
+        }
+        break;
+      case "missed":
+        needsAction.push(...section.cards.map((card) => ({ kind: section.kind, card })));
+        break;
+      case "to-do":
+        for (const card of section.cards) {
+          const day = dueDay(card);
+          if (day <= date) dueToday.push({ kind: "to-do", card });
+          else if (day <= weekEnds) thisWeek.push({ kind: "to-do", card });
+          else later.push(card);
+        }
+        break;
+      case "automatic":
+        dueToday.push(...section.cards.map((card) => ({ kind: section.kind, card })));
+        break;
+      case "later":
+        later.push(...section.cards);
+        break;
+      case "coming-up":
+        comingUp.push(...section.cards.map((card) => ({ kind: section.kind, card })));
+        break;
+    }
+  }
+  // The sort is stable, and each section comes soonest first.
+  dueToday.sort((a, b) => Date.parse(a.card.dueAt) - Date.parse(b.card.dueAt));
+  const all: Heading[] = [
+    { title: "Needs action", items: needsAction, total: false, hot: true },
+    { title: "Due today", items: dueToday, total: true },
+    { title: "This week", items: thisWeek, total: true },
+    { title: laterTitle(later), items: later.map((card) => ({ kind: "to-do", card })), total: true },
+    { title: "Coming up", items: comingUp, total: false },
+  ];
+  return all.filter((heading) => heading.items.length > 0);
+
+  /** The day a To do card is due by: an Anki day's own, a period's last day (or the day before a trip ahead), a bill's due day. */
+  function dueDay(card: Json<TodayToDoCard | TodayAnkiCard | TodayBillCard>): LocalDate {
+    if (card.kind === "anki" || (card.kind === "evidence" && !card.period)) return card.occurrenceDate;
+    if (card.kind === "evidence" && card.tripAhead) return card.tripAhead.doItBy;
+    return dueDayOf(card.dueAt, timezone);
+  }
+}
+
+/** What a row's left column says: what a miss would cost now, or a bill's amount. */
+function amountOf(item: TodayItem): number {
+  if (item.kind !== "to-do") return item.card.penaltyCents;
+  switch (item.card.kind) {
+    case "bill":
+      return item.card.amountCents;
+    case "evidence":
+      return item.card.penaltyIfMissedCents;
+    case "anki":
+      return item.card.penaltyCents;
+  }
+}
+
+/** Each row's React key. */
+function itemKey(item: TodayItem): string {
+  switch (item.kind) {
+    case "to-do":
+      return item.card.kind === "bill" ? `bill:${item.card.recipientId}` : `${item.card.kind}:${item.card.pactId}`;
+    case "no-sleep-data":
+    case "missed":
+      return `${item.kind}:${item.card.pactId}:${item.card.occurrenceDate}`;
+    case "automatic":
+    case "coming-up":
+      return `${item.kind}:${item.card.pactId}`;
+  }
+}
+
+/** A heading and its rows in one list. The heading names the region, for screen readers. */
+function HeadingSection({ heading, children }: { heading: Heading; children: ReactNode }) {
+  const id = useId();
+  return (
+    <section className="stack" aria-labelledby={id}>
+      <div className="label spread">
+        <span id={id}>{heading.title}</span>
+        {heading.total && <span>{money(heading.items.reduce((sum, item) => sum + amountOf(item), 0))}</span>}
+      </div>
+      <div className={heading.hot ? "tlist hot" : "tlist"}>{children}</div>
+    </section>
+  );
+}
+
+function Item({
+  item,
   timezone,
   now,
   oura,
@@ -335,7 +470,7 @@ function Section({
   onFileExcuse,
   onChanged,
 }: {
-  section: Json<TodaySection>;
+  item: TodayItem;
   timezone: string;
   now: number;
   /** Where the check of Oura stands. */
@@ -348,168 +483,168 @@ function Section({
   /** After evidence is submitted, a miss is taken or a payment recorded: Today reloads. */
   onChanged: () => void;
 }) {
-  switch (section.kind) {
+  const amountCents = amountOf(item);
+  const openPact = (card: { pactId: string; name: string }) => () => onOpenPact(card.pactId, card.name);
+  switch (item.kind) {
     case "no-sleep-data":
-      return section.cards.map((card) => (
-        <NoSleepDataCard
-          key={`no-sleep-data:${card.pactId}:${card.occurrenceDate}`}
-          card={card}
+      return (
+        <NoSleepDataRow
+          card={item.card}
+          amountCents={amountCents}
           now={now}
           check={oura}
-          onOpen={() => onOpenPact(card.pactId, card.name)}
-          onFileExcuse={() => onFileExcuse(excuseTargetFor(card))}
+          onOpen={openPact(item.card)}
+          onFileExcuse={() => onFileExcuse(excuseTargetFor(item.card))}
         />
-      ));
-    case "to-do":
-      return section.cards.map((card) => {
-        switch (card.kind) {
-          case "bill":
-            return (
-              <BillCard
-                key={`bill:${card.recipientId}`}
-                card={card}
-                timezone={timezone}
-                now={now}
-                onOpenLedger={onOpenLedger}
-                onPaid={onChanged}
-              />
-            );
-          case "anki":
-            return (
-              <AnkiCard
-                key={`anki:${card.pactId}`}
-                card={card}
-                timezone={timezone}
-                now={now}
-                check={anki}
-                onOpen={() => onOpenPact(card.pactId, card.name)}
-                onFileExcuse={() => onFileExcuse(excuseTargetFor(card))}
-              />
-            );
-          case "evidence":
-            return (
-              <PactCard
-                key={`evidence:${card.pactId}`}
-                name={card.name}
-                penaltyCents={card.penaltyCents}
-                editWindowClosesAt={card.editWindowClosesAt}
-                now={now}
-                chip={<span className="chip c-todo">To do</span>}
-                onOpen={() => onOpenPact(card.pactId, card.name)}
-              >
-                {card.period ? (
-                  <PeriodToDo card={card} period={card.period} timezone={timezone} now={now} />
-                ) : (
-                  <div className="meta due">
-                    Due {dueDayText(card, timezone, now)}at {card.dueBy === null ? "midnight" : clockText(card.dueBy)} ·{" "}
-                    {timeLeft(Date.parse(card.dueAt) - now)}
-                  </div>
-                )}
-                <EvidenceForm
-                  pactId={card.pactId}
-                  period={card.period?.scheduleKind ?? null}
-                  onSubmitted={onChanged}
-                  onFileExcuse={() => onFileExcuse(excuseTargetFor(card))}
-                />
-              </PactCard>
-            );
-        }
-      });
+      );
     case "missed":
-      return section.cards.map((card) => (
-        <PactCard
-          key={`${card.pactId}:${card.occurrenceDate}`}
-          name={card.name}
-          penaltyCents={card.penaltyCents}
-          chip={<span className="chip c-missed">{card.detail?.kind === "closed" ? "Closed" : "Missed"}</span>}
-          onOpen={() => onOpenPact(card.pactId, card.name)}
-        >
-          <div className="meta">{missedLine(card, timezone)}</div>
-          <MissedActions
-            pactId={card.pactId}
-            occurrenceDate={card.occurrenceDate}
-            excusableUntil={card.excusableUntil}
-            now={now}
-            onFileExcuse={() => onFileExcuse(excuseTargetFor(card))}
-            onTaken={onChanged}
-          />
-        </PactCard>
-      ));
-    case "automatic":
-      return section.cards.map((card) => (
-        <PactCard
-          key={card.pactId}
-          name={card.name}
-          penaltyCents={card.penaltyCents}
-          editWindowClosesAt={card.editWindowClosesAt}
-          now={now}
-          chip={<span className="chip c-soon">Automatic</span>}
-          onOpen={() => onOpenPact(card.pactId, card.name)}
-        >
-          <div className="meta">
-            Tonight, in bed by {clockText(card.inBedBy)} · {timeLeft(Date.parse(card.dueAt) - now)}
-          </div>
-        </PactCard>
-      ));
-    case "later":
       return (
-        <section className="stack">
-          <div className="label">{laterTitle(section.cards)}</div>
-          {section.cards.map((card) => (
-            <LaterCard
-              key={card.pactId}
-              card={card}
-              timezone={timezone}
+        <TodayRow
+          amountCents={amountCents}
+          now={now}
+          name={item.card.name}
+          chip={<span className="chip c-missed">{item.card.detail?.kind === "closed" ? "Closed" : "Missed"}</span>}
+          line={<div className="meta">{missedLine(item.card, timezone)}</div>}
+          actions={
+            <MissedActions
+              pactId={item.card.pactId}
+              occurrenceDate={item.card.occurrenceDate}
+              excusableUntil={item.card.excusableUntil}
               now={now}
-              onOpen={() => onOpenPact(card.pactId, card.name)}
-              onSubmitted={onChanged}
+              onFileExcuse={() => onFileExcuse(excuseTargetFor(item.card))}
+              onTaken={onChanged}
             />
-          ))}
-        </section>
+          }
+          onOpen={openPact(item.card)}
+        />
+      );
+    case "automatic":
+      return (
+        <TodayRow
+          amountCents={amountCents}
+          name={item.card.name}
+          editWindowClosesAt={item.card.editWindowClosesAt}
+          now={now}
+          line={
+            <div className="meta">
+              In bed by {clockText(item.card.inBedBy)} · {timeLeft(Date.parse(item.card.dueAt) - now)}
+            </div>
+          }
+          actions={<AutomaticMark />}
+          onOpen={openPact(item.card)}
+        />
       );
     case "coming-up":
       return (
-        <section className="stack">
-          <div className="label">Coming up</div>
-          {section.cards.map((card) => (
-            <PactCard
-              key={card.pactId}
-              name={card.name}
-              penaltyCents={card.penaltyCents}
-              editWindowClosesAt={card.editWindowClosesAt}
-              now={now}
-              chip={
-                <span className="chip c-soon">
-                  {card.startDate === null ? "Next:" : "Starts"} {formatDate(card.opensOn)}
-                </span>
-              }
-              onOpen={() => onOpenPact(card.pactId, card.name)}
-            />
-          ))}
-        </section>
+        <TodayRow
+          amountCents={amountCents}
+          name={item.card.name}
+          editWindowClosesAt={item.card.editWindowClosesAt}
+          now={now}
+          line={
+            <div className="meta">
+              {item.card.startDate === null ? "Next:" : "Starts"} {formatDate(item.card.opensOn)}
+            </div>
+          }
+          onOpen={openPact(item.card)}
+        />
+      );
+    case "to-do":
+      if (item.card.kind === "bill") {
+        const bill = item.card;
+        return (
+          <TodayRow
+            now={now}
+            amountCents={amountCents}
+            name={`Pay ${bill.recipientName}`}
+            line={
+              <div className="meta due">
+                {formatDueAt(bill.dueAt, timezone)} · {timeLeft(Date.parse(bill.dueAt) - now)}
+              </div>
+            }
+            actions={<RecordPaymentAction recipientId={bill.recipientId} primary onSent={onChanged} />}
+            onOpen={() => onOpenLedger(bill.recipientId, bill.recipientName)}
+          />
+        );
+      }
+      return item.card.kind === "anki" ? (
+        <AnkiRow card={item.card} amountCents={amountCents} now={now} check={anki} onOpen={openPact(item.card)} />
+      ) : (
+        <EvidenceRow
+          card={item.card}
+          amountCents={amountCents}
+          timezone={timezone}
+          now={now}
+          onOpen={openPact(item.card)}
+          onSubmitted={onChanged}
+        />
       );
   }
 }
 
 /**
- * A To do card's due day, when it isn't today: a One-time pact with Submit
- * anytime is due on the deadline's date ("Thu Nov 12 "). Empty for today.
+ * A day's or period's photo to take: by when, and on a period how far it
+ * got, with Take photo. A day's due time is in orange.
  */
-function dueDayText(card: Json<TodayToDoCard>, timezone: string, now: number): string {
-  const day = dateUnlessToday(card.occurrenceDate, now, timezone);
-  return day === null ? "" : `${day} `;
+function EvidenceRow({
+  card,
+  amountCents,
+  timezone,
+  now,
+  onOpen,
+  onSubmitted,
+}: {
+  card: Json<TodayToDoCard>;
+  amountCents: number;
+  timezone: string;
+  now: number;
+  onOpen: () => void;
+  onSubmitted: () => void;
+}) {
+  const { period } = card;
+  return (
+    <TodayRow
+      amountCents={amountCents}
+      name={card.name}
+      dots={period && <PeriodDots period={period} />}
+      editWindowClosesAt={card.editWindowClosesAt}
+      now={now}
+      line={
+        period ? (
+          <PeriodLine card={card} period={period} timezone={timezone} now={now} />
+        ) : (
+          <div className="meta due">
+            {/* A One-time pact with Submit anytime is due on its deadline's date. */}
+            {dateUnlessToday(card.occurrenceDate, now, timezone)?.concat(" ")}
+            {card.dueBy === null ? "midnight" : clockText(card.dueBy)} · {timeLeft(Date.parse(card.dueAt) - now)}
+          </div>
+        )
+      }
+      actions={<EvidenceForm pactId={card.pactId} period={period?.scheduleKind ?? null} onSubmitted={onSubmitted} />}
+      onOpen={onOpen}
+    />
+  );
+}
+
+/** A dot per day of a period's target, filled once a day counts, or shaded while it waits for approval. */
+function PeriodDots({ period: { sessions, waiting, target } }: { period: Json<PeriodProgress> }) {
+  return (
+    <span className="dots" aria-hidden="true">
+      {Array.from({ length: target }, (_, i) => (
+        <i key={i} className={i < sessions ? "on" : i < sessions + waiting ? "wait" : undefined} />
+      ))}
+    </span>
+  );
 }
 
 /**
- * A period on its To do card: a dot per day of the target, filled once a day
- * counts (or shaded while it waits for approval), "1 of 3 this week", and
- * when the period is due; with a due-by time, when today's photo is. A month
- * or 2 weeks also say how many days are left, and with a trip ahead, the day
- * to do it by and the trip.
+ * A period's line: "1 of 3", and when it's due; a month or 2 weeks also say
+ * how many days are left, and with a trip ahead, the day to do it by and the
+ * trip. With a due-by time, when today's photo is.
  */
-function PeriodToDo({
+function PeriodLine({
   card,
-  period,
+  period: { sessions, target, scheduleKind },
   timezone,
   now,
 }: {
@@ -518,26 +653,16 @@ function PeriodToDo({
   timezone: string;
   now: number;
 }) {
-  const { sessions, waiting, target, scheduleKind } = period;
   const trip = card.tripAhead;
   const last = dueDayOf(card.dueAt, timezone);
   const by = trip?.doItBy ?? last;
   return (
     <>
-      <div className="spread">
-        <div className="dots" aria-hidden="true">
-          {Array.from({ length: target }, (_, i) => (
-            <i key={i} className={i < sessions ? "on" : i < sessions + waiting ? "wait" : undefined} />
-          ))}
-        </div>
-        <span className="num meta">
-          {sessions} of {target} {thisPeriod(scheduleKind)}
-        </span>
-      </div>
-      <div className="meta due">
+      <div className="meta">
+        {sessions} of {target} ·{" "}
         {scheduleKind === "weekly-count"
-          ? `Due by ${formatDate(last)}`
-          : `${trip ? "Do it by" : "Due by"} ${formatDate(by)} · ${daysLeft(by, now, timezone)}`}
+          ? `by ${formatDate(last)}`
+          : `${trip ? "do it by" : "by"} ${formatDate(by)} · ${daysLeft(by, now, timezone)}`}
         {card.dueBy !== null && ` · today's photo by ${clockText(card.dueBy)}`}
       </div>
       {trip && <div className="meta">You're away {datesText(trip.firstDay, trip.lastDay)}</div>}
@@ -551,57 +676,22 @@ function daysLeft(last: LocalDate, now: number, timezone: string): string {
 }
 
 /**
- * The later section's title: "This month" when every card in it is monthly,
- * "These 2 weeks" when every one is, else "Due later".
+ * The later heading's title: "This month" when every card under it is
+ * monthly, "These 2 weeks" when every one is, else "Due later".
  */
-function laterTitle(cards: Json<TodayToDoCard>[]): string {
-  const kinds = new Set(cards.map((card) => card.period?.scheduleKind));
+function laterTitle(cards: Json<TodayToDoCard | TodayAnkiCard | TodayBillCard>[]): string {
+  const kinds = new Set(cards.map((card) => (card.kind === "evidence" ? card.period?.scheduleKind : card.kind)));
   if (kinds.size === 1 && kinds.has("once-a-month")) return "This month";
   if (kinds.size === 1 && kinds.has("every-2-weeks")) return "These 2 weeks";
   return "Due later";
 }
 
-/**
- * A period's card in the later section, before its reminder window: the
- * pact's name, how far the period got and when it's due, and Take photo.
- */
-function LaterCard({
-  card,
-  timezone,
-  now,
-  onOpen,
-  onSubmitted,
-}: {
-  card: Json<TodayToDoCard>;
-  timezone: string;
-  now: number;
-  onOpen: () => void;
-  onSubmitted: () => void;
-}) {
-  const progress = card.period ? `${card.period.sessions} of ${card.period.target} · ` : "";
-  const { tripAhead: trip } = card;
-  const due = `${trip ? "do it by" : "due"} ${formatDate(trip?.doItBy ?? dueDayOf(card.dueAt, timezone))}`;
-  const fresh = minutesLeft(card.editWindowClosesAt, now) !== null;
+/** Pact checks this one by itself: an Anki deck or a night's sleep. */
+function AutomaticMark() {
   return (
-    <article className={fresh ? "card tcard slim fresh" : "card tcard slim"}>
-      <div className="spread">
-        <span className="rt">
-          <span className="namerow">
-            <h3>
-              <button className="tcard-open" onClick={onOpen}>
-                {card.name}
-              </button>
-            </h3>
-            <EditWindowChip closesAt={card.editWindowClosesAt} now={now} />
-          </span>
-          <span className="meta">
-            {progress}
-            {due}
-          </span>
-        </span>
-        <EvidenceForm pactId={card.pactId} period={card.period?.scheduleKind ?? null} onSubmitted={onSubmitted} />
-      </div>
-    </article>
+    <span className="trow-auto" role="img" aria-label="Checked automatically" title="Checked automatically">
+      <AutoIcon />
+    </span>
   );
 }
 
@@ -609,17 +699,19 @@ function LaterCard({
  * Last night's bedtime, whose sleep hasn't arrived yet: syncing it before
  * 6pm still counts. Oura's syncs from the Oura app, and Today checks Oura
  * itself; Apple Health's comes from the Pact Health Shortcut, which Sync now
- * runs. Tonight's deadline rides on it, and File excuse covers a night
- * without the tracker.
+ * runs. File excuse covers a night without the tracker. Tonight's deadline,
+ * which rides on its card, has its own row under Due today.
  */
-function NoSleepDataCard({
+function NoSleepDataRow({
   card,
+  amountCents,
   now,
   check,
   onOpen,
   onFileExcuse,
 }: {
   card: Json<TodayNoSleepDataCard>;
+  amountCents: number;
   now: number;
   /** Where the check of Oura stands; an Apple Health night doesn't use it. */
   check: CheckState;
@@ -627,7 +719,6 @@ function NoSleepDataCard({
   onFileExcuse: () => void;
 }) {
   const night = formatDate(card.occurrenceDate).split(" ")[0];
-  const { tonight } = card;
   const oura = card.evidenceKind === "oura";
   const connectionProblem = card.connectionProblem !== null;
   const checking = oura && check.checking;
@@ -639,9 +730,10 @@ function NoSleepDataCard({
       ? "Set up Apple Health to count it."
       : "Sync now runs Pact Health on your iPhone to send it.";
   return (
-    <PactCard
+    <TodayRow
+      now={now}
+      amountCents={amountCents}
       name={card.name}
-      penaltyCents={card.penaltyCents}
       chip={
         checking ? (
           <span className="chip c-soon">Checking…</span>
@@ -649,107 +741,145 @@ function NoSleepDataCard({
           <span className="chip c-due">{BEDTIME_TEXT[card.evidenceKind].noData}</span>
         )
       }
+      line={
+        <>
+          <div className="meta">{checking ? "Checking Oura…" : `${night} night hasn't synced yet. ${toSync}`}</div>
+          {oura && check.unreachable && !checking && <div className="meta unreached">{UNREACHED_TEXT.oura}</div>}
+          <div className="meta due">
+            Missed at {NIGHT_CLOSES_TEXT} if it hasn't synced · {timeLeft(Date.parse(card.closesAt) - now)}
+          </div>
+        </>
+      }
+      actions={
+        <CardActions className="trow-act">
+          {!oura && !connectionProblem && (
+            <a className="btn sm primary" href={RUN_PACT_HEALTH_URL}>
+              Sync now
+            </a>
+          )}
+          <button className="btn sm" onClick={onFileExcuse}>
+            File excuse
+          </button>
+        </CardActions>
+      }
       onOpen={onOpen}
-    >
-      <div className="meta">{checking ? "Checking Oura…" : `${night} night hasn't synced yet. ${toSync}`}</div>
-      {oura && check.unreachable && !checking && <div className="meta unreached">{UNREACHED_TEXT.oura}</div>}
-      <div className="meta due">
-        Missed at {NIGHT_CLOSES_TEXT} if it hasn't synced · {timeLeft(Date.parse(card.closesAt) - now)}
-      </div>
-      {tonight && (
-        <div className="meta">
-          Tonight, in bed by {clockText(tonight.inBedBy)} · {timeLeft(Date.parse(tonight.dueAt) - now)}
-        </div>
-      )}
-      <CardActions className="row2">
-        {!oura && !connectionProblem && (
-          <a className="btn sm primary" href={RUN_PACT_HEALTH_URL}>
-            Sync now
-          </a>
-        )}
-        <button className="btn sm" onClick={onFileExcuse}>
-          File excuse
-        </button>
-      </CardActions>
-    </PactCard>
+    />
   );
 }
 
 /**
  * An Anki day open now: the cards left as of Pact's last check of the deck,
- * and when that was, then the due time. It leaves Today once Pact sees the
- * deck finished. File excuse covers a day without Anki.
+ * and the due time. It leaves Today once Pact sees the deck finished.
  */
-function AnkiCard({
+function AnkiRow({
   card,
-  timezone,
+  amountCents,
   now,
   check: { checking, unreachable },
   onOpen,
-  onFileExcuse,
 }: {
   card: Json<TodayAnkiCard>;
-  /** The profile's timezone, for when AnkiWeb was checked. */
-  timezone: string;
+  amountCents: number;
   now: number;
   check: CheckState;
   onOpen: () => void;
-  onFileExcuse: () => void;
 }) {
   const { lastCheck } = card;
+  const due = (
+    <span className="due">
+      {card.dueBy === null ? "midnight" : clockText(card.dueBy)} · {timeLeft(Date.parse(card.dueAt) - now)}
+    </span>
+  );
   return (
-    <PactCard
+    <TodayRow
+      amountCents={amountCents}
       name={card.name}
-      penaltyCents={card.penaltyCents}
       editWindowClosesAt={card.editWindowClosesAt}
       now={now}
-      chip={<span className="chip c-todo">To do</span>}
-      onOpen={onOpen}
-    >
-      {lastCheck ? (
+      line={
         <>
-          <div>
-            <span className="leftbig">{lastCheck.cardsLeft}</span>{" "}
-            <span className="muted">{lastCheck.cardsLeft === 1 ? "card" : "cards"} left</span>
-          </div>
           <div className="meta">
-            {checking ? <CheckingAnkiWeb /> : `Checked ${clockTime(lastCheck.checkedAt, timezone)}`}
+            {checking ? (
+              <>
+                <span className="spin" aria-hidden="true" />
+                Checking AnkiWeb…
+              </>
+            ) : (
+              <>
+                {lastCheck
+                  ? `${lastCheck.cardsLeft} ${lastCheck.cardsLeft === 1 ? "card" : "cards"} left`
+                  : "Not checked yet"}{" "}
+                · {due}
+              </>
+            )}
           </div>
+          {unreachable && !checking && <div className="meta unreached">{UNREACHED_TEXT.anki}</div>}
+          {card.deckMissing && <AnkiDeckMissing deckName={card.deckName} />}
         </>
-      ) : (
-        <div className="meta">{checking ? <CheckingAnkiWeb /> : "Not checked yet today."}</div>
-      )}
-      {unreachable && !checking && <div className="meta unreached">{UNREACHED_TEXT.anki}</div>}
-      <div className="meta due">
-        Due at {card.dueBy === null ? "midnight" : clockText(card.dueBy)} · {timeLeft(Date.parse(card.dueAt) - now)}
-      </div>
-      {card.deckMissing ? (
-        <AnkiDeckMissing deckName={card.deckName} />
-      ) : (
-        <div className="meta">Finish {card.deckName ?? "the deck"} in Anki and sync.</div>
-      )}
-      <CardActions className="row2">
-        <button className="btn" onClick={onFileExcuse}>
-          File excuse
-        </button>
-      </CardActions>
-    </PactCard>
-  );
-}
-
-function CheckingAnkiWeb() {
-  return (
-    <>
-      <span className="spin" aria-hidden="true" />
-      Checking AnkiWeb…
-    </>
+      }
+      actions={<AutomaticMark />}
+      onOpen={onOpen}
+    />
   );
 }
 
 /**
- * A Missed card's day, and for a bedtime night when the owner got
- * into bed, or for an Anki day why. Today's day past its due-by time says when evidence was due. A
- * Weekly count week says how far it got.
+ * A row on Today: what a miss would cost (or a bill's amount) in red, the
+ * pact's name (or "Pay Sam"), its line, and its action on the right.
+ * Tapping it opens the pact (or the ledger).
+ *
+ * The name is the button that opens it, stretched over the whole row, and
+ * the row's actions sit beside it rather than inside it, as on Ledgers: a
+ * screen reader reaches the opener and each action on its own.
+ */
+function TodayRow({
+  amountCents,
+  name,
+  dots,
+  chip,
+  editWindowClosesAt = null,
+  now,
+  line,
+  actions,
+  onOpen,
+}: {
+  amountCents: number;
+  name: string;
+  /** A period's progress, after the name. */
+  dots?: ReactNode;
+  chip?: ReactNode;
+  /** For a pact that can still be in its edit window; `now` keeps its chip right. */
+  editWindowClosesAt?: string | null;
+  now: number;
+  line: ReactNode;
+  actions?: ReactNode;
+  onOpen: () => void;
+}) {
+  return (
+    <article className={minutesLeft(editWindowClosesAt, now) === null ? "trow" : "trow fresh"}>
+      <span className="trow-amount">{money(amountCents)}</span>
+      <div className="trow-main">
+        <span className="namerow">
+          <h3>
+            <button className="trow-open" onClick={onOpen}>
+              {name}
+            </button>
+          </h3>
+          {dots}
+          {chip}
+          <EditWindowChip closesAt={editWindowClosesAt} now={now} />
+        </span>
+        {line}
+      </div>
+      {actions}
+    </article>
+  );
+}
+
+/**
+ * A Missed row's line: the day, and for a bedtime night when the owner got
+ * into bed, or for an Anki day why. A Closed day says when its photo was
+ * due; a Weekly count week says how far it got.
  */
 function missedLine({ detail, occurrenceDate }: Json<TodayMissedCard>, timezone: string): string {
   switch (detail?.kind) {
@@ -771,39 +901,6 @@ function missedLine({ detail, occurrenceDate }: Json<TodayMissedCard>, timezone:
 }
 
 /**
- * A bill to pay, in To do: "Pay Sam", the amount in red, when it's due, and
- * Record payment. Tapping it opens the recipient's ledger.
- */
-function BillCard({
-  card,
-  timezone,
-  now,
-  onOpenLedger,
-  onPaid,
-}: {
-  card: Json<TodayBillCard>;
-  timezone: string;
-  now: number;
-  onOpenLedger: (recipientId: string, name: string) => void;
-  onPaid: () => void;
-}) {
-  return (
-    <PactCard
-      name={`Pay ${card.recipientName}`}
-      penaltyCents={card.amountCents}
-      chip={<span className="chip c-todo">To do</span>}
-      onOpen={() => onOpenLedger(card.recipientId, card.recipientName)}
-    >
-      <div className="meta due">
-        Due {formatDueAt(card.dueAt, timezone)} · {timeLeft(Date.parse(card.dueAt) - now)}
-      </div>
-      <div className="meta">Your bill from {formatDate(card.billedOn)}</div>
-      <RecordPaymentAction recipientId={card.recipientId} primary onSent={onPaid} />
-    </PactCard>
-  );
-}
-
-/**
  * Record payment from Today: it loads the recipient's ledger, then opens the
  * Record a payment sheet on it, starting at the open bills' amount. Clicks
  * stay here rather than opening what's behind.
@@ -814,7 +911,7 @@ function RecordPaymentAction({
   onSent,
 }: {
   recipientId: string;
-  /** The card's main action, full size; on an alert it's small. */
+  /** A bill's row: its main action, in blue and short ("Record"). On an alert it's plain. */
   primary?: boolean;
   /** After the payment was recorded: Today reloads. */
   onSent: () => void;
@@ -833,10 +930,15 @@ function RecordPaymentAction({
     (failure) => failureText(failure, "Couldn't open it. Check your connection and try again."),
   );
   return (
-    <CardActions className="stack">
+    <CardActions className={primary ? "trow-act stack" : "stack"}>
       <div className="row2">
-        <button className={primary ? "btn primary" : "btn sm"} disabled={busy} onClick={() => open()}>
-          {busy ? "Opening…" : "Record payment"}
+        <button
+          className={primary ? "btn sm primary" : "btn sm"}
+          aria-label={busy ? undefined : "Record payment"}
+          disabled={busy}
+          onClick={() => open()}
+        >
+          {busy ? "Opening…" : primary ? "Record" : "Record payment"}
         </button>
       </div>
       {error && <p className="error small">{error}</p>}
@@ -1017,14 +1119,14 @@ function MissedActions({
   const { busy, error, take } = useTakeTheL(() => api.acceptMiss(pactId, occurrenceDate), onTaken);
   const fileLabel = fileExcuseLabel("File excuse", excusableUntil, now);
   return (
-    <CardActions className="stack">
+    <CardActions className="trow-act stack">
       <div className="row2">
         {fileLabel && (
-          <button className="btn" onClick={onFileExcuse}>
+          <button className="btn sm" onClick={onFileExcuse}>
             {fileLabel}
           </button>
         )}
-        <button className="btn" disabled={busy} onClick={take}>
+        <button className="btn sm" disabled={busy} onClick={take}>
           {busy ? "Sending…" : "Take the L"}
         </button>
       </div>
@@ -1224,23 +1326,20 @@ function Waiting({
 }
 
 /**
- * Evidence on a To do card: live camera capture only (no photo library), one
- * photo at a time, each shrunk before it's shown. Beside Take photo, File
- * excuse for today, until a photo is taken. Clicks stay inside the form
- * rather than opening the pact.
+ * Evidence on a row: live camera capture only (no photo library), one photo
+ * at a time, each shrunk before it's shown, below the row once taken.
+ * Clicks stay inside the form rather than opening the pact. File excuse is
+ * on the pact's page, until a day is Missed.
  */
 function EvidenceForm({
   pactId,
   period,
   onSubmitted,
-  onFileExcuse,
 }: {
   pactId: string;
   /** A period schedule's kind: a refused day can be made up on another. */
   period: PeriodKind | null;
   onSubmitted: () => void;
-  /** File excuse beside Take photo; a later section card has neither, just a small Take photo. */
-  onFileExcuse?: () => void;
 }) {
   const {
     busy,
@@ -1271,23 +1370,12 @@ function EvidenceForm({
   });
   const { photos } = picks;
   return (
-    <CardActions className={photos.length === 0 ? "evidence stack" : "evidence stack full"}>
+    <CardActions className={photos.length === 0 ? "trow-act evidence stack" : "trow-act evidence stack full"}>
       <input ref={picks.input} type="file" accept="image/*" capture="environment" hidden onChange={picks.onChange} />
-      {photos.length === 0 && !onFileExcuse ? (
-        <button className="btn sm" onClick={picks.choose}>
+      {photos.length === 0 ? (
+        <button className="btn sm primary icon" aria-label="Take photo" onClick={picks.choose}>
           <CameraIcon />
-          Take photo
         </button>
-      ) : photos.length === 0 ? (
-        <div className="row2">
-          <button className="btn primary" onClick={picks.choose}>
-            <CameraIcon />
-            Take photo
-          </button>
-          <button className="btn" onClick={onFileExcuse}>
-            File excuse
-          </button>
-        </div>
       ) : (
         <>
           <div className="photos">
@@ -1326,55 +1414,9 @@ const REFUSAL_TEXT: Record<SubmitEvidenceRefusal, string> = {
 };
 
 /**
- * A card's own buttons and forms, drawn above the card's opener (see
- * `PactCard`), so a tap on them stays theirs rather than opening the pact.
+ * A row's own buttons and forms, drawn above the row's opener (see
+ * `TodayRow`), so a tap on them stays theirs rather than opening the pact.
  */
 function CardActions({ className, children }: { className: string; children: ReactNode }) {
   return <div className={`${className} card-actions`}>{children}</div>;
-}
-
-/**
- * A Today card: the pact's name (or for a bill, "Pay Sam"), a chip, its
- * penalty (or the bill's amount) in red, then whatever the section adds.
- * Tapping it opens the pact (or the ledger).
- *
- * The name is the button that opens it, stretched over the whole card, and
- * the card's actions sit beside it rather than inside it, as on Ledgers: a
- * screen reader reaches the opener and each action on its own.
- */
-function PactCard({
-  name,
-  penaltyCents,
-  editWindowClosesAt = null,
-  now = 0,
-  chip,
-  onOpen,
-  children,
-}: {
-  name: string;
-  penaltyCents: number;
-  /** For a pact that can still be in its edit window; `now` keeps its chip right. */
-  editWindowClosesAt?: string | null;
-  now?: number;
-  chip: ReactNode;
-  onOpen: () => void;
-  children?: ReactNode;
-}) {
-  return (
-    <article className={minutesLeft(editWindowClosesAt, now) === null ? "card tcard" : "card tcard fresh"}>
-      <div className="spread">
-        <span className="namerow">
-          <h3>
-            <button className="tcard-open" onClick={onOpen}>
-              {name}
-            </button>
-          </h3>
-          <EditWindowChip closesAt={editWindowClosesAt} now={now} />
-        </span>
-        {chip}
-      </div>
-      <div className="meta pen">{money(penaltyCents)}</div>
-      {children}
-    </article>
-  );
 }

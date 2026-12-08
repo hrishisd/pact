@@ -1,7 +1,7 @@
 // The browser smoke test: one flow across screens, as two people in two
 // browsers. The owner invites a reviewer, creates a Camera pact and submits
 // evidence; the reviewer approves it; a day is Missed; the owner files an
-// excuse from the Missed card, sees it waiting and opens it; the reviewer
+// excuse from the Missed row, sees it waiting and opens it; the reviewer
 // rejects it; the owner records a payment.
 //
 // The server runs in development with PACT_DEV_CLOCK=1 (playwright.config.ts),
@@ -85,9 +85,12 @@ test("an owner and a reviewer go from friends to a recorded payment", async ({ b
     await expect(owner.getByRole("heading", { name: "Gym", level: 1 })).toBeVisible();
   });
 
-  await test.step("the owner submits evidence from the To do card", async () => {
+  await test.step("the owner submits evidence from its row under Due today", async () => {
     await owner.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Today" }).click();
-    const toDo = gymCard("To do");
+    const toDo = owner
+      .getByRole("region", { name: "Due today" })
+      .getByRole("article")
+      .filter({ has: owner.getByRole("heading", { name: "Gym" }) });
     const chooser = owner.waitForEvent("filechooser");
     await toDo.getByRole("button", { name: "Take photo" }).click();
     await (await chooser).setFiles({ name: "gym.png", mimeType: "image/png", buffer: PNG });
@@ -110,7 +113,7 @@ test("an owner and a reviewer go from friends to a recorded payment", async ({ b
     await expect(gymCard("Missed")).toContainText("$5");
   });
 
-  await test.step("the owner files an excuse from the Missed card, sees it waiting and opens it", async () => {
+  await test.step("the owner files an excuse from the Missed row, sees it waiting and opens it", async () => {
     await gymCard("Missed")
       .getByRole("button", { name: /^File excuse/ })
       .click();

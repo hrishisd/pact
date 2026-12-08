@@ -218,7 +218,8 @@ describe("an end date", () => {
     expect(penaltyDays(owner)).toEqual([s.date("Mon"), s.date("Tue"), s.date("Wed"), s.date("Thu"), s.date("Fri")]);
     expect(stageOf(owner, gym)).toEqual({ stage: "ended", endedAt: s.at("Sat 00:00") });
     expect(owner.pacts()).toEqual([expect.objectContaining({ id: gym, stage: "ended" })]);
-    // Yesterday was Friday, its last day.
+    // Yesterday was Friday, its last day: once taken off Missed, Yesterday lists it.
+    await owner.acceptMiss(gym, s.date("Fri"));
     expect(owner.today().yesterday).toEqual([expect.objectContaining({ pactId: gym, occurrenceDate: s.date("Fri") })]);
 
     s.setClockTo("Sat 10:00");
