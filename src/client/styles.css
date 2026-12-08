@@ -405,6 +405,9 @@ p {
 .tlist.hot > * + * {
   border-top-color: var(--surface);
 }
+.tlist.hot .chip {
+  background: var(--surface);
+}
 .trow {
   position: relative;
   cursor: pointer;
@@ -439,14 +442,7 @@ p {
   font-size: 15.5px;
   min-width: 0;
 }
-/* A long name ends in an ellipsis rather than pushing the action down. */
-.trow .tcard-open {
-  display: block;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+
 .trow .namerow {
   flex-wrap: nowrap;
 }
@@ -457,9 +453,6 @@ p {
 .trow-act .row2 {
   gap: 6px;
   flex-wrap: nowrap;
-}
-.trow-act.full {
-  flex-basis: 100%;
 }
 .trow-act .btn {
   white-space: nowrap;
@@ -476,32 +469,29 @@ p {
   width: 20px;
   height: 20px;
 }
-.dots.sm {
-  gap: 3px;
-  flex: none;
-}
-.dots.sm i {
-  width: 9px;
-  height: 9px;
-}
-.tcard-open {
+/* A long name ends in an ellipsis rather than pushing the action down. */
+.trow-open {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   background: none;
   border: 0;
   padding: 0;
   letter-spacing: inherit;
   text-align: left;
-  text-wrap: inherit;
   touch-action: manipulation;
 }
-.tcard-open::after {
+.trow-open::after {
   content: "";
   position: absolute;
   inset: 0;
 }
-.tcard-open:focus-visible {
+.trow-open:focus-visible {
   outline: none;
 }
-.tcard-open:focus-visible::after {
+.trow-open:focus-visible::after {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
@@ -578,7 +568,6 @@ p {
   background: var(--fresh-bg);
   color: var(--fresh);
 }
-.card.fresh,
 .cards > .rowbtn.fresh {
   border-left: 4px solid var(--fresh);
 }
@@ -1017,14 +1006,15 @@ textarea.inp {
 .stepper .iconbtn:disabled {
   opacity: 0.4;
 }
-/* A Weekly count week's progress on Today: a dot per day, filled once it counts. */
+/* A period's progress on a Today row: a dot per day, filled once it counts. */
 .dots {
   display: flex;
-  gap: 6px;
+  gap: 3px;
+  flex: none;
 }
 .dots i {
-  width: 14px;
-  height: 14px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
   border: 1.5px solid var(--ok);
   display: block;
@@ -1140,6 +1130,7 @@ textarea.inp {
   cursor: default;
 }
 .evidence.full {
+  flex-basis: 100%;
   border-top: 1px dashed var(--line);
   padding-top: 10px;
 }

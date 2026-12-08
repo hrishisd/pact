@@ -337,6 +337,7 @@ function cameraToday(ctx: CoreContext, pact: ActivePact, timezone: string, now: 
   if (!occurrenceView(ctx, pact.id, open).toDo) return null;
   const { editWindowClosesAt } = pact;
   const { schedule } = pact.terms;
+  const pactCard = cardOn(ctx, pact, open.date);
   if (isPeriodSchedule(schedule)) {
     // The day it is where the period opened, which a move since leaves as it was.
     const today = localDateOf(now, timezoneOn(open.date));
@@ -344,7 +345,6 @@ function cameraToday(ctx: CoreContext, pact: ActivePact, timezone: string, now: 
     if (!period) return null;
     const trip = tripAhead(ctx, pact.id, schedule, open.date, today);
     const window = reminderWindow(ctx, pact.id, schedule, open.date);
-    const pactCard = cardOn(ctx, pact, open.date);
     const { target, sessions } = period.period;
     const card: TodayToDoCard = {
       kind: "evidence",
@@ -356,7 +356,6 @@ function cameraToday(ctx: CoreContext, pact: ActivePact, timezone: string, now: 
     };
     return { section: today < window.first ? "later" : "to-do", card };
   }
-  const pactCard = cardOn(ctx, pact, open.date);
   return {
     section: "to-do",
     card: {
