@@ -112,6 +112,15 @@ const STEP_ORDER: Record<Step["kind"], number> = {
 };
 
 /**
+ * The penalty an occurrence owes if judged Missed with `approvedDays` of its
+ * `target`: one penalty for each day short. Today shows it on a period as
+ * what a miss would cost now.
+ */
+export function missedPenaltyCents(penaltyCents: number, target: number, approvedDays: number): number {
+  return penaltyCents * (target - approvedDays);
+}
+
+/**
  * The occurrence's outcome as of `now`, or why it has none. The rules, for
  * every evidence kind:
  * - Approved evidence beats an approved cover, which beats a miss. Evidence
@@ -150,7 +159,7 @@ export function verdictOf(facts: OccurrenceFacts, now: Date): Verdict {
   const missed = (at: Date): FinalVerdict => ({
     kind: "missed",
     at,
-    penaltyCents: terms.penaltyCents * (target - (onPeriods ? approvedDays(at) : 0)),
+    penaltyCents: missedPenaltyCents(terms.penaltyCents, target, onPeriods ? approvedDays(at) : 0),
     recipientId: terms.recipientId,
   });
   /** A period as judged at `t`, or null while its waiting evidence could still change it. */

@@ -383,11 +383,106 @@ p {
   text-align: center;
 }
 
-/* Today's cards: tapping one opens its pact. The name's button stretches over
-   the whole card; the card's actions are drawn above it. */
-.tcard {
+/* Today's rows, one list under each heading: what a miss would cost, the pact's
+   name and line, and its action. Tapping one opens its pact. The name's
+   button stretches over the whole row; the row's actions are drawn above it. */
+.tlist {
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+}
+.tlist > * + * {
+  border-top: 1px solid var(--line);
+}
+/* Needs action: red, like a Missed chip. */
+.tlist.hot {
+  background: var(--missed-bg);
+  border-color: var(--missed-bg);
+}
+.tlist.hot > * + * {
+  border-top-color: var(--surface);
+}
+.trow {
   position: relative;
   cursor: pointer;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 10px 12px;
+  min-height: 56px;
+}
+/* A pact in its edit window: a blue left edge, as on its card elsewhere. */
+.trow.fresh {
+  box-shadow: inset 4px 0 0 var(--fresh);
+}
+.trow-amount {
+  flex: none;
+  min-width: 44px;
+  font-family: var(--f-display);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--missed);
+}
+.trow-main {
+  flex: 1 1 140px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.trow h3 {
+  margin: 0;
+  font-size: 15.5px;
+  min-width: 0;
+}
+/* A long name ends in an ellipsis rather than pushing the action down. */
+.trow .tcard-open {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.trow .namerow {
+  flex-wrap: nowrap;
+}
+.trow-act {
+  flex: none;
+  margin-left: auto;
+}
+.trow-act .row2 {
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+.trow-act.full {
+  flex-basis: 100%;
+}
+.trow-act .btn {
+  white-space: nowrap;
+}
+.btn.icon {
+  padding: 9px;
+}
+.trow-auto {
+  display: inline-flex;
+  color: var(--slate);
+  padding: 0 9px;
+}
+.trow-auto svg {
+  width: 20px;
+  height: 20px;
+}
+.dots.sm {
+  gap: 3px;
+  flex: none;
+}
+.dots.sm i {
+  width: 9px;
+  height: 9px;
 }
 .tcard-open {
   background: none;
@@ -402,7 +497,6 @@ p {
   content: "";
   position: absolute;
   inset: 0;
-  border-radius: 16px;
 }
 .tcard-open:focus-visible {
   outline: none;
@@ -414,9 +508,6 @@ p {
 .card-actions {
   position: relative;
   z-index: 1;
-}
-.tcard:hover {
-  border-color: var(--muted);
 }
 .meta {
   font-size: 12.5px;
@@ -1043,12 +1134,14 @@ textarea.inp {
   flex: 1;
 }
 
-/* Evidence on a Today card: a camera button, then thumbnails of the photos
-   taken (each removable) with a tile to take another. */
+/* Evidence on a Today row: a camera button, then, under the row, thumbnails
+   of the photos taken (each removable) with a tile to take another. */
 .evidence {
+  cursor: default;
+}
+.evidence.full {
   border-top: 1px dashed var(--line);
   padding-top: 10px;
-  cursor: default;
 }
 .evidence .btn svg {
   width: 18px;
@@ -1797,32 +1890,6 @@ details.folded .kv {
 .meta.unreached {
   color: var(--due);
   font-weight: 600;
-}
-
-/* Today's later section: a slim card, its name and line beside a small Take photo. */
-.tcard.slim .spread {
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-.tcard.slim h3 {
-  margin: 0;
-}
-.tcard.slim .rt {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.tcard.slim .btn {
-  white-space: nowrap;
-  flex: none;
-}
-.tcard.slim .evidence:not(.full) {
-  border-top: 0;
-  padding-top: 0;
-}
-.tcard.slim .evidence.full {
-  flex-basis: 100%;
 }
 
 /* Apple Health setup: the Pact Health Shortcut's steps, with what to type in them, and the automations. */

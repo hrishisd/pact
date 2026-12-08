@@ -271,15 +271,17 @@ describe("judging", () => {
     expect(owed(owner)).toBe(500);
   });
 
-  test("a Missed occurrence can be excused within 48 hours, and Yesterday shows it", async () => {
+  test("a Missed occurrence can be excused within 48 hours, and shows on Missed rather than Yesterday", async () => {
     const s = scenario();
     const { owner, reviewer, createPact } = await ownerWithReviewers(s);
     const dentist = await createPact("Dentist", oneTime(s.date("Thu")));
     await s.advanceTo("Fri 10:00");
 
-    expect(owner.today().yesterday).toEqual([
-      expect.objectContaining({ pactId: dentist, occurrenceDate: s.date("Thu") }),
-    ]);
+    expect(owner.today().sections).toContainEqual({
+      kind: "missed",
+      cards: [expect.objectContaining({ pactId: dentist, occurrenceDate: s.date("Thu") })],
+    });
+    expect(owner.today().yesterday).toEqual([]);
     const filed = ok(
       await owner.fileExcuse(dentist, { from: s.date("Thu"), to: s.date("Thu"), reason: "The dentist cancelled" }, []),
     );
@@ -350,6 +352,7 @@ describe("Today", () => {
             pactId: dentist,
             name: "Dentist",
             penaltyCents: 500,
+            penaltyIfMissedCents: 500,
             editWindowClosesAt: null,
             occurrenceDate: s.date("Thu"),
             dueAt: s.at("Fri 00:00"),

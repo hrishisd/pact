@@ -1025,7 +1025,8 @@ export const RECONNECT_TEXT: Record<ConnectionService, string> = {
  * empty, the UI shows the "Nothing to do right now" card.
  *
  * Sections come in display order and an empty one is left out. Yesterday
- * lists the pacts due yesterday, by name.
+ * lists the pacts due yesterday, by name, except a day already on a No
+ * sleep data or Missed card.
  */
 export interface Today {
   /** The owner's date now, in their timezone: the day this Today is for, as its header says. */
@@ -1217,6 +1218,11 @@ interface TodayPactCard {
  */
 export interface TodayToDoCard extends TodayPactCard {
   kind: "evidence";
+  /**
+   * What a miss would cost now: the penalty, or on Weekly count the penalty
+   * for each day still short of the target (`missedPenaltyCents`).
+   */
+  penaltyIfMissedCents: number;
   /** When its edit window closes; null once it has. */
   editWindowClosesAt: Date | null;
   /** The open occurrence's day in the owner's timezone: for a period, its first day. */

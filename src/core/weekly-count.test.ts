@@ -817,7 +817,7 @@ describe("excuses", () => {
 });
 
 describe("Today", () => {
-  test("shows the week's progress, sorted by the end of Sunday below things due today", async () => {
+  test("shows the week's progress and what a miss would cost now, sorted by the end of Sunday below things due today", async () => {
     const s = scenario();
     const { owner, reviewer, createPact } = await ownerWithReviewers(s);
     const piano = await createPact("Piano", weekly(3));
@@ -834,6 +834,8 @@ describe("Today", () => {
         pactId: piano,
         name: "Piano",
         penaltyCents: 500,
+        // Two days short of 3: the waiting day isn't approved yet.
+        penaltyIfMissedCents: 1000,
         editWindowClosesAt: null,
         occurrenceDate: s.date("Mon+1"),
         dueAt: s.at("Mon+2 00:00"),

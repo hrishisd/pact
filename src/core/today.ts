@@ -11,6 +11,7 @@ import type {
   EvidenceKind,
   LocalDate,
   MissedDetail,
+  PeriodProgress,
   Today,
   TodayAlert,
   TodayAnkiCard,
@@ -50,13 +51,24 @@ import {
 } from "./rows.ts";
 import { thread } from "./requests.ts";
 import { reminderWindow, tripAhead } from "./trips.ts";
+import { missedPenaltyCents } from "./verdict.ts";
 import { waitingFor } from "./waiting.ts";
 
 export function todayPage(ctx: CoreContext, accountId: AccountId): Today {
   const { timezone } = accountRow(ctx, accountId);
   const { alerts, sections } = todayCards(ctx, accountId, timezone);
   const hasPacts = ctx.db.prepare(`SELECT 1 FROM pact WHERE owner_account_id = ?`).get(accountId) !== undefined;
-  const yesterday = yesterdayEntries(ctx, accountId, timezone);
+  // A day on a No sleep data or Missed card isn't repeated under Yesterday.
+  const onCards = new Set(
+    sections.flatMap((section) =>
+      section.kind === "no-sleep-data" || section.kind === "missed"
+        ? section.cards.map((card) => `${card.pactId}:${card.occurrenceDate}`)
+        : [],
+    ),
+  );
+  const yesterday = yesterdayEntries(ctx, accountId, timezone).filter(
+    (entry) => !onCards.has(`${entry.pactId}:${entry.occurrenceDate}`),
+  );
   const date = localDateOf(ctx.clock.now(), timezone);
   const vacations = vacationsOnNow(ctx, accountId, timezone, date);
   return {
@@ -332,20 +344,25 @@ function cameraToday(ctx: CoreContext, pact: ActivePact, timezone: string, now: 
     if (!period) return null;
     const trip = tripAhead(ctx, pact.id, schedule, open.date, today);
     const window = reminderWindow(ctx, pact.id, schedule, open.date);
+    const pactCard = cardOn(ctx, pact, open.date);
+    const { target, sessions } = period.period;
     const card: TodayToDoCard = {
       kind: "evidence",
-      ...cardOn(ctx, pact, open.date),
+      ...pactCard,
+      penaltyIfMissedCents: missedPenaltyCents(pactCard.penaltyCents, target, sessions),
       editWindowClosesAt,
       ...period,
       ...(trip && { tripAhead: trip }),
     };
     return { section: today < window.first ? "later" : "to-do", card };
   }
+  const pactCard = cardOn(ctx, pact, open.date);
   return {
     section: "to-do",
     card: {
       kind: "evidence",
-      ...cardOn(ctx, pact, open.date),
+      ...pactCard,
+      penaltyIfMissedCents: pactCard.penaltyCents,
       editWindowClosesAt,
       occurrenceDate: open.date,
       dueAt: open.dueAt,
@@ -399,7 +416,7 @@ function periodToDo(
   today: LocalDate,
   todayDueAt: Date,
   now: Date,
-): Pick<TodayToDoCard, "occurrenceDate" | "dueAt" | "dueBy" | "period"> | null {
+): (Pick<TodayToDoCard, "occurrenceDate" | "dueAt" | "dueBy"> & { period: PeriodProgress }) | null {
   if (now.getTime() >= todayDueAt.getTime()) return null;
   if (evidenceDecision(ctx, pactId, today, "day") !== "none") return null;
   const progress = periodProgress(ctx, pactId, period.date);
