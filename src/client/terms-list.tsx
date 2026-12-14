@@ -22,7 +22,7 @@ export function TermsList({
   > & {
     /** Oura Ring only. */
     inBedBy?: string;
-    /** Camera and Anki: null for midnight. */
+    /** Camera, Photo and Anki: null for midnight. */
     dueBy?: string | null;
     reviewers: { name: string }[];
   };
@@ -103,6 +103,7 @@ export function TermsList({
 
 const EVIDENCE_TEXT: Record<Pact["evidenceKind"], string> = {
   camera: "Camera photo, checked by a reviewer",
+  photo: "Photo, checked by a reviewer",
   oura: "Oura Ring",
   anki: "Anki, checked on AnkiWeb",
   apple_health: "Apple Health, from the Pact Health Shortcut",

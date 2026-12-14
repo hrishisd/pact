@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vitest";
-import { EVERY_DAY, MON_WED_FRI, ownerWithReviewers, photo, submit } from "./testing/camera-pact.ts";
+import type { Schedule } from "../shared/types.ts";
+import { cameraPact, EVERY_DAY, MON_WED_FRI, ownerWithReviewers, photo, submit } from "./testing/camera-pact.ts";
 import { scenario, type AccountHandle } from "./testing/scenario.ts";
-import { ok, owed, pactOf, penaltyDays, statusOn } from "./testing/queries.ts";
+import { cards, ok, owed, pactOf, penaltyDays, statusOn } from "./testing/queries.ts";
 
 describe("submitting evidence", () => {
   test("on Monday, for a Mon/Wed/Fri pact, moves the pact from To do to Waiting for approval", async () => {
@@ -319,5 +320,47 @@ describe("a late approval on an Excused occurrence", () => {
     expect(oneTimeStatus(owner, dentist)).toBe("satisfied");
     expect(pactOf(owner, dentist)).toMatchObject({ stage: "ended", endedAt: s.at("Fri 01:00") });
     expect(owed(owner)).toBe(0);
+  });
+});
+
+describe("a Photo pact", () => {
+  test("takes evidence as a Camera pact does: its day is To do, then Satisfied once a reviewer approves the photo", async () => {
+    const s = scenario();
+    const { owner, reviewer, second, sam } = await ownerWithReviewers(s);
+    s.setClockTo("Mon 09:00");
+    const { pactId: read } = ok(
+      await owner.createPact({
+        ...cameraPact("Read", MON_WED_FRI, { recipientId: sam.id, reviewers: [reviewer, second] }),
+        evidenceKind: "photo",
+      }),
+    );
+    await s.advanceTo("Mon 18:00");
+    expect(cards(owner, "to-do")).toEqual([expect.objectContaining({ pactId: read, evidenceKind: "photo" })]);
+
+    const evidenceId = await submit(owner, read);
+    ok(await reviewer.decide(evidenceId, { kind: "approve" }));
+    await s.advanceTo("Tue 00:00");
+
+    expect(statusOn(owner, read, s.date("Mon"))).toBe("satisfied");
+    expect(pactOf(owner, read)).toMatchObject({ evidenceKind: "photo", description: "A photo of Read" });
+  });
+
+  test("takes the schedules only Camera and Photo have, and a due-by time", async () => {
+    const s = scenario();
+    const { owner, reviewer, sam } = await ownerWithReviewers(s);
+    const made = (schedule: Schedule) =>
+      owner.createPact({
+        ...cameraPact("Call", schedule, { recipientId: sam.id, reviewers: [reviewer], dates: { dueBy: "21:00" } }),
+        evidenceKind: "photo",
+      });
+
+    for (const schedule of [
+      { kind: "weekly-count", target: 3 },
+      { kind: "every-2-weeks" },
+      { kind: "once-a-month" },
+      { kind: "one-time", deadline: s.date("Fri"), submitAnytime: true },
+    ] satisfies Schedule[]) {
+      expect(await made(schedule)).toEqual({ ok: true, pactId: expect.any(String) });
+    }
   });
 });

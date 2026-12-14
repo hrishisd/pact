@@ -132,7 +132,7 @@ export function settleCoverDays(ctx: CoreContext, pactId: string, dates: readonl
 }
 
 /**
- * The tick's judging: settles each Active pact's Camera and Anki occurrences
+ * The tick's judging: settles each Active pact's Camera, Photo and Anki occurrences
  * due by `t`, from where judging got to last time (the pact's
  * `judged_through`), so a stopped scheduler catches up. Bedtime nights are
  * judged from their sleep (`judgeNights`).
@@ -142,7 +142,7 @@ export function settleAll(ctx: CoreContext, t: Date): void {
 }
 
 /**
- * Settles one Camera or Anki pact's occurrences due by `t`, from where
+ * Settles one Camera, Photo or Anki pact's occurrences due by `t`, from where
  * judging got to. An Anki day still not judged is Missed then, with the
  * last check that counted for it, unless a check that started before its
  * due time is still running: judging stops there, and a later tick judges

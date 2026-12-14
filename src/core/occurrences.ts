@@ -40,7 +40,7 @@ type OneTimeSchedule = Extract<Schedule, { kind: "one-time" }>;
  * A pact's day clock: when each of its Fixed days is due, and the hour its
  * day starts, from which its clock times are read (a time before that hour
  * is the morning after).
- * - `day`, a Camera pact's: midnight to midnight, due at its due-by time,
+ * - `day`, a Camera or Photo pact's: midnight to midnight, due at its due-by time,
  *   or with none, the midnight ending it.
  * - `night`, a bedtime pact's: from 18:00 (`NIGHT_STARTS_HOUR`), due at its
  *   in-bed-by time.
@@ -57,13 +57,13 @@ export type DayClock =
 /**
  * A recurring schedule's terms, those a change gives the occurrences from
  * a date on: Fixed days, each due on the pact's day clock; or a period
- * schedule (Camera only), whose due-by time, if any, limits each day's evidence.
+ * schedule (Camera and Photo only), whose due-by time, if any, limits each day's evidence.
  */
 export type RecurringTerms =
   { schedule: FixedDays; day: DayClock } | { schedule: PeriodSchedule; dueBy: ClockTime | null };
 
 /**
- * A One-time pact's terms (Camera only): due at its due-by time on the
+ * A One-time pact's terms (Camera and Photo only): due at its due-by time on the
  * deadline's date, or with none, the midnight ending it. With Submit
  * anytime it opens at `createdAt`, when the pact was made.
  */

@@ -23,7 +23,7 @@ The first 10 minutes after a pact is created, when the owner can edit or delete 
 _Avoid_: Draft, grace period
 
 **Schedule**:
-When a pact's occurrences fall due. There are five kinds: **Fixed days** (e.g. Mon, Wed, Fri, each day its own occurrence), **Weekly count** (e.g. 3× per week, the week being one occurrence), **Every 2 weeks** (one day in each two Mon–Sun weeks), **Once a month** (one day in each calendar month), and **One-time** (one occurrence by a deadline). Every 2 weeks and Once a month are Camera only.
+When a pact's occurrences fall due. There are five kinds: **Fixed days** (e.g. Mon, Wed, Fri, each day its own occurrence), **Weekly count** (e.g. 3× per week, the week being one occurrence), **Every 2 weeks** (one day in each two Mon–Sun weeks), **Once a month** (one day in each calendar month), and **One-time** (one occurrence by a deadline). Weekly count, Every 2 weeks, Once a month and One-time are Camera and Photo only.
 _Avoid_: Frequency, recurrence, cadence
 
 **Period**:
@@ -69,7 +69,7 @@ One sleep in Apple Health samples: the samples that aren't Awake (In Bed counts)
 A bedtime pact's occurrence: the night of Tue Oct 21 runs from 6pm Tuesday to 6pm Wednesday. The first main sleep starting in it decides it; with none by 6pm Wednesday, it's Missed.
 
 **Due-by time**:
-An optional time of day, such as 9:00am, that a Camera pact's evidence, or an Anki pact's deck, is due by instead of midnight. On a recurring pact it applies each day; on a One-time pact it's the time of the deadline.
+An optional time of day, such as 9:00am, that a Camera or Photo pact's evidence, or an Anki pact's deck, is due by instead of midnight. On a recurring pact it applies each day; on a One-time pact it's the time of the deadline.
 
 **Deck**:
 The Anki deck an Anki pact's owner must finish each scheduled day, picked from their own deck tree. Its subdecks count in it, as in Anki's deck list. It's finished when Anki shows no new, learning or due cards left in it.
@@ -78,13 +78,13 @@ The Anki deck an Anki pact's owner must finish each scheduled day, picked from t
 An Anki pact's occurrence. The Anki day of Tue Nov 3 runs from the collection's rollover hour (Anki's "next day starts at", usually 4am) on Tuesday to the same hour on Wednesday. Its due-by time can be from noon through the rollover hour: a time up to the rollover hour is the morning after, and a later one that day.
 
 **Day clock**:
-How a pact on Fixed days reads its days: a Camera pact's day runs from midnight, a night from 6pm, an Anki day from its rollover hour. Its reminders and in-bed-by time are read from that start: a time before it is the morning after. An Anki day's due-by time is read as under Anki day, so the rollover hour itself is the morning after too.
+How a pact on Fixed days reads its days: a Camera or Photo pact's day runs from midnight, a night from 6pm, an Anki day from its rollover hour. Its reminders and in-bed-by time are read from that start: a time before it is the morning after. An Anki day's due-by time is read as under Anki day, so the rollover hour itself is the morning after too.
 
 **Start date / End date**:
 Optional days that bound a recurring pact. The start date can only push its first occurrence later, except on a Weekly count pact, whose start date is a Monday and can be this week's when enough days are left to reach the target. The end date is its last day: once that day's occurrence closes, the pact has no more and is Ended.
 
 **Closed**:
-How Today shows a Camera pact's day once its due-by time has passed: Missed, and no evidence counts for it any more.
+How Today shows a Camera or Photo pact's day once its due-by time has passed: Missed, and no evidence counts for it any more.
 
 **Satisfied / Missed / Excused**:
 The three ways an occurrence can end: the owner met the pact for that occurrence, the owner didn't, or a reviewer approved an excuse or vacation covering it. Until then, the occurrence is **not judged yet**. An occurrence is Satisfied, never a pact; a pact ends as Ended.
@@ -97,11 +97,11 @@ Proof that an occurrence was Satisfied. It's either pulled automatically (e.g. s
 _Avoid_: Proof, submission, check-in
 
 **Evidence kind**:
-How a pact's evidence is gathered. It's the first thing picked when creating a pact and never changes. There are four: **Camera** (the owner takes a photo and a reviewer checks it), **Oura Ring** (the ring reports when the owner got into bed, so there's nothing to submit or review), **Anki** (the owner finishes a deck each day and Pact checks AnkiWeb, so there's nothing to submit or review) and **Apple Health** (the owner's Pact Health Shortcut sends the sleep their tracker wrote into Apple Health, judged as an Oura Ring night is).
+How a pact's evidence is gathered. It's the first thing picked when creating a pact and never changes. There are five: **Camera** (the owner takes a photo with the camera and a reviewer checks it), **Photo** (as Camera, but the photo can also come from the photo library or a file), **Oura Ring** (the ring reports when the owner got into bed, so there's nothing to submit or review), **Anki** (the owner finishes a deck each day and Pact checks AnkiWeb, so there's nothing to submit or review) and **Apple Health** (the owner's Pact Health Shortcut sends the sleep their tracker wrote into Apple Health, judged as an Oura Ring night is). Camera and Photo pacts are the **photo pacts**: they follow the same rules, and differ only in where the photo can come from.
 _Avoid_: Evidence type, data source, source
 
 **Connection**:
-A link between a Pact account and an outside service that supplies evidence, such as Oura, AnkiWeb or Apple Health. Some evidence kinds need one; Camera doesn't. Apple Health's is the account's upload key.
+A link between a Pact account and an outside service that supplies evidence, such as Oura, AnkiWeb or Apple Health. Some evidence kinds need one; Camera and Photo don't. Apple Health's is the account's upload key.
 _Avoid_: Integration, connector, link
 
 **Upload key**:

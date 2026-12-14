@@ -1,6 +1,7 @@
 // Where an occurrence stands: judged or not, its evidence and excuses, a
 // period's progress, and which pacts judging reads.
 
+import { isPhotoKind } from "../shared/evidence-kinds.ts";
 import { isPeriodSchedule, lastDayOf, targetOf } from "../shared/schedules.ts";
 import {
   BEDTIME_KINDS,
@@ -172,7 +173,7 @@ export function occurrenceView(ctx: CoreContext, pactId: string, occurrence: Occ
 
 /**
  * Whether the occurrence still needs evidence from its owner, as far as the
- * whole occurrence goes: a Camera day with none submitted, a period
+ * whole occurrence goes: a Camera or Photo day with none submitted, a period
  * whose approved and waiting days are short of its target. Bedtime and Anki
  * need nothing from the owner here.
  */
@@ -183,7 +184,7 @@ function evidenceStillNeeded(
   kind: EvidenceKind,
   evidence: ReturnType<typeof evidenceDecision>,
 ): boolean {
-  if (kind !== "camera") return true;
+  if (!isPhotoKind(kind)) return true;
   if (!isPeriodSchedule(scheduleOf(termsOn(ctx, pactId, date).schedule))) return evidence === "none";
   const { sessions, waiting, target } = periodProgress(ctx, pactId, date);
   return sessions + waiting < target;

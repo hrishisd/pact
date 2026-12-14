@@ -81,6 +81,15 @@ export const CameraIcon = () => (
   </svg>
 );
 
+/** A picture with a mountain and a sun, for Photo: a photo taken or picked from the library. */
+export const PhotoIcon = () => (
+  <svg {...common}>
+    <rect x="4" y="5" width="16" height="14" rx="2" />
+    <circle cx="9" cy="10" r="1.6" />
+    <path d="m4.5 17.5 5-5 3.5 3.5 2.5-2.5 4 4" />
+  </svg>
+);
+
 /** Two arrows chasing each other: Pact checks this by itself. */
 export const AutoIcon = () => (
   <svg {...common}>

@@ -80,6 +80,7 @@ export function occurrenceNames(kind: EvidenceKind): [string, string] {
     case "anki":
       return ["Anki day", "Anki days"];
     case "camera":
+    case "photo":
       return ["day", "days"];
   }
 }

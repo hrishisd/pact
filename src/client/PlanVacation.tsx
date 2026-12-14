@@ -10,7 +10,7 @@ import { periodKindOfSchedule } from "../shared/schedules.ts";
 import { MAX_EXCUSE_SPAN_DAYS, MAX_TEXT_CHARS, type FileVacationRefusal } from "../shared/types.ts";
 import { api, failureText, TEXT_TOO_LONG_TEXT } from "./api.ts";
 import { dateSpan, formatDate, listNames, money, scheduleText } from "./format.ts";
-import { CameraIcon, CardsIcon, HeartIcon, RingIcon } from "./icons.tsx";
+import { CameraIcon, CardsIcon, HeartIcon, PhotoIcon, RingIcon } from "./icons.tsx";
 import {
   coveredText,
   firstName,
@@ -377,6 +377,7 @@ function reviewersOf(pacts: PactOption[]): PactOption["reviewers"] {
 
 const KIND_NAMES: Record<PactOption["evidenceKind"], string> = {
   camera: "Camera",
+  photo: "Photo",
   oura: "Oura Ring",
   anki: "Anki",
   apple_health: "Apple Health",
@@ -400,6 +401,7 @@ function oneTimeLine(pact: PactOption, from: string, to: string): string {
 
 const KIND_ICONS: Record<PactOption["evidenceKind"], { className: string; icon: ReactNode }> = {
   camera: { className: "k-evidence", icon: <CameraIcon /> },
+  photo: { className: "k-evidence", icon: <PhotoIcon /> },
   oura: { className: "k-ring", icon: <RingIcon /> },
   anki: { className: "k-anki", icon: <CardsIcon /> },
   apple_health: { className: "k-ring", icon: <HeartIcon /> },

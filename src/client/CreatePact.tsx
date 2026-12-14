@@ -23,14 +23,14 @@ import {
   type Refusal,
 } from "../shared/types.ts";
 import { API_PATHS, type FirstOccurrenceResponse, type Json } from "../shared/api.ts";
-import { isBedtimeKind } from "../shared/evidence-kinds.ts";
+import { isBedtimeKind, isPhotoKind } from "../shared/evidence-kinds.ts";
 import { isOncePerPeriod, lastDayOf } from "../shared/schedules.ts";
 import { ouraResultText, takeOuraResult } from "./oura.tsx";
 import { AnkiLoginFields, NO_ANKI_LOGIN, signInToAnki, type AnkiLogin } from "./anki.tsx";
 import { api, failureText } from "./api.ts";
 import { clockText, clockTime, EDIT_WINDOW_TEXT, formatDate, minutesLeft, parseCents, periodName } from "./format.ts";
 import { AppleHealthSetup, SETUP_INTRO } from "./apple-health.tsx";
-import { CameraIcon, CardsIcon, HeartIcon, RingIcon } from "./icons.tsx";
+import { CameraIcon, CardsIcon, HeartIcon, PhotoIcon, RingIcon } from "./icons.tsx";
 import { EMPTY_FORM, formOf, optionalTimes, scheduleKindOf, scheduleOf, termsOfForm, type Form } from "./pact-form.ts";
 import {
   ListsFailed,
@@ -57,7 +57,7 @@ function stepProblem(step: Step, form: Form): Problem | null {
       if (isBedtimeKind(form.kind) && form.inBedBy === "") return "invalid-in-bed-by";
       if (form.kind === "anki" && form.ankiDeckId === null) return "unknown-deck";
       if (form.name.trim() === "") return "blank-name";
-      if (form.kind !== "camera") return null;
+      if (!isPhotoKind(form.kind)) return null;
       if (form.description.trim() === "") return "blank-description";
       return null;
     case "schedule": {
@@ -385,7 +385,14 @@ function KindStep({
             <CameraIcon />
           </span>
           <b>Camera</b>
-          <small>Take a photo each time. A reviewer checks it.</small>
+          <small>Take a photo with your camera each time. A reviewer checks it.</small>
+        </button>
+        <button className="kind-tile" onClick={() => onPick("photo")}>
+          <span className="tico">
+            <PhotoIcon />
+          </span>
+          <b>Photo</b>
+          <small>Upload a photo or take one each time. A reviewer checks it.</small>
         </button>
         <button className="kind-tile" disabled={!ouraAvailable} onClick={() => onPick("oura")}>
           <span className="tico">
@@ -509,7 +516,7 @@ function CheckStep({
       <h2>Check it over</h2>
       <div className="card">
         <h3>{form.name.trim()}</h3>
-        {form.kind === "camera" && <p className="muted">{form.description.trim()}</p>}
+        {isPhotoKind(form.kind) && <p className="muted">{form.description.trim()}</p>}
         {recipient && !("problem" in terms) && (
           <TermsList
             deckName={form.kind === "anki" ? form.ankiDeckName : undefined}

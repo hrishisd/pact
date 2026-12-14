@@ -16,18 +16,18 @@ type FullPact = CurrentTerms & Pick<PactTerms, "reminders">;
  * `ChangeTerms`, so a new term won't compile until it's listed here.
  */
 const KINDS_WITH: { [K in keyof Required<ChangeTerms>]: EvidenceKind[] } = {
-  name: ["camera", "oura", "anki", "apple_health"],
-  description: ["camera", "oura", "anki", "apple_health"],
+  name: ["camera", "photo", "oura", "anki", "apple_health"],
+  description: ["camera", "photo", "oura", "anki", "apple_health"],
   inBedBy: ["oura", "apple_health"],
-  dueBy: ["camera", "anki"],
+  dueBy: ["camera", "photo", "anki"],
   ankiDeckId: ["anki"],
-  startDate: ["camera", "oura", "anki", "apple_health"],
-  endDate: ["camera", "oura", "anki", "apple_health"],
-  reminders: ["camera", "oura", "anki", "apple_health"],
-  schedule: ["camera", "oura", "anki", "apple_health"],
-  penaltyCents: ["camera", "oura", "anki", "apple_health"],
-  recipientId: ["camera", "oura", "anki", "apple_health"],
-  reviewerIds: ["camera", "oura", "anki", "apple_health"],
+  startDate: ["camera", "photo", "oura", "anki", "apple_health"],
+  endDate: ["camera", "photo", "oura", "anki", "apple_health"],
+  reminders: ["camera", "photo", "oura", "anki", "apple_health"],
+  schedule: ["camera", "photo", "oura", "anki", "apple_health"],
+  penaltyCents: ["camera", "photo", "oura", "anki", "apple_health"],
+  recipientId: ["camera", "photo", "oura", "anki", "apple_health"],
+  reviewerIds: ["camera", "photo", "oura", "anki", "apple_health"],
 };
 
 const shared = {
@@ -48,6 +48,7 @@ const days: Extract<Schedule, { kind: "fixed-days" }> = { kind: "fixed-days", da
 /** A pact of each kind with every optional term set. */
 const FULL = {
   camera: { ...shared, evidenceKind: "camera", schedule: days, dueBy: "21:00" },
+  photo: { ...shared, evidenceKind: "photo", schedule: days, dueBy: "21:00" },
   oura: { ...shared, evidenceKind: "oura", schedule: days, inBedBy: "23:00" },
   apple_health: { ...shared, evidenceKind: "apple_health", schedule: days, inBedBy: "23:00" },
   anki: {
@@ -81,6 +82,7 @@ describe("termsOf", () => {
       schedule: days,
     };
     expect(termsOf(FULL.camera)).toEqual({ ...common, dueBy: "21:00" });
+    expect(termsOf(FULL.photo)).toEqual({ ...common, dueBy: "21:00" });
     expect(termsOf(FULL.oura)).toEqual({ ...common, inBedBy: "23:00" });
     expect(termsOf(FULL.apple_health)).toEqual({ ...common, inBedBy: "23:00" });
     expect(termsOf(FULL.anki)).toEqual({ ...common, dueBy: "02:00", ankiDeckId: "1700000000001" });

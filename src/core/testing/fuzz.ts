@@ -16,7 +16,7 @@
 // asked (see the top of that file).
 
 import { addDays } from "../../shared/calendar.ts";
-import { isBedtimeKind } from "../../shared/evidence-kinds.ts";
+import { isBedtimeKind, isPhotoKind } from "../../shared/evidence-kinds.ts";
 import { termsOf } from "../../shared/terms.ts";
 import {
   MAX_TEXT_CHARS,
@@ -110,7 +110,7 @@ export interface Setup {
   outages: boolean;
   /** Whether people change their timezone during the run. */
   timezoneChanges: boolean;
-  /** Whether Oura Ring, Anki and Apple Health pacts are made. Off, the run is Camera only. */
+  /** Whether Oura Ring, Anki and Apple Health pacts are made. Off, the run is Camera and Photo only. */
   automatic: boolean;
 }
 
@@ -385,7 +385,7 @@ export class World {
         if (!result.ok) return;
         // Sometimes straight on, in its edit window: evidence, then an edit or a delete.
         const then = (a >>> 12) % 10;
-        if (then < 3 && pact.evidenceKind === "camera") {
+        if (then < 3 && isPhotoKind(pact.evidenceKind)) {
           await this.command(who, `submitEvidence(${pact.name})`, () => who.submitEvidence(result.pactId, [photo(b)]));
         }
         if (then === 1 || then === 4 || then === 5) {
@@ -771,7 +771,15 @@ export class World {
     const roll = a % 20;
     const evidenceKind =
       kind ??
-      (!this.setup.automatic || roll < 16 ? "camera" : roll === 16 ? "oura" : roll === 17 ? "apple_health" : "anki");
+      (!this.setup.automatic || roll < 16
+        ? roll % 4 === 3
+          ? "photo"
+          : "camera"
+        : roll === 16
+          ? "oura"
+          : roll === 17
+            ? "apple_health"
+            : "anki");
     const today = this.today(who);
     const recipient = pick(who.recipients(), b);
     if (!recipient) return undefined;
@@ -781,7 +789,7 @@ export class World {
     const fixedDays: Schedule = { kind: "fixed-days", days: days.length > 0 || d % 17 === 0 ? days : ["mon", "thu"] };
     const shape = (a >>> 4) % 10;
     const schedule: Schedule =
-      evidenceKind !== "camera" || shape < 4
+      !isPhotoKind(evidenceKind) || shape < 4
         ? fixedDays
         : shape < 6
           ? { kind: "weekly-count", target: 1 + ((b >>> 12) % 4) }
@@ -797,7 +805,7 @@ export class World {
     return {
       evidenceKind,
       name: this.nextName(),
-      description: evidenceKind === "camera" ? "a photo" : "",
+      description: isPhotoKind(evidenceKind) ? "a photo" : "",
       schedule,
       penaltyCents: d % 23 === 0 ? 0 : PENALTIES[d % PENALTIES.length]!,
       recipientId: recipient.id,
@@ -1117,13 +1125,13 @@ function firstDifference(a: unknown, b: unknown, path = ""): string | null {
  * is one tick, however far it moves the clock, as after an outage. In the
  * second it's many ticks on the way. The core catches up on what it missed
  * (`advanceTo`), so after every action every query must answer the same in
- * both. Camera pacts only: what Oura and AnkiWeb said depends on when they
- * were asked.
+ * both. Camera and Photo pacts only: what Oura and AnkiWeb said depends on
+ * when they were asked.
  */
 export async function runBothWays(setup: Setup, actions: readonly Action[]): Promise<RunResult> {
-  const cameraOnly = { ...setup, automatic: false };
-  const once = new World(cameraOnly);
-  const many = new World(cameraOnly, { manyTicks: true });
+  const photoOnly = { ...setup, automatic: false };
+  const once = new World(photoOnly);
+  const many = new World(photoOnly, { manyTicks: true });
   let steps = 0;
   try {
     await once.start();

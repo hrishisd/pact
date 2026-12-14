@@ -2,6 +2,7 @@
 // and the alerts a rejection leaves.
 
 import { APP_PATHS } from "../shared/api.ts";
+import { isPhotoKind } from "../shared/evidence-kinds.ts";
 import { formatDate } from "../shared/format.ts";
 import { isPeriodSchedule, lastDayOf } from "../shared/schedules.ts";
 import {
@@ -353,8 +354,8 @@ export function evidenceAcceptance(
     ownerId,
   );
   if (!row) return { ok: false, reason: "pact-not-found" };
-  // Only a Camera pact takes photos: a bedtime night or an Anki day is judged from its source.
-  if (row.evidence_kind !== "camera") return { ok: false, reason: "not-open" };
+  // Only a photo pact takes photos: a bedtime night or an Anki day is judged from its source.
+  if (!isPhotoKind(row.evidence_kind)) return { ok: false, reason: "not-open" };
   if (photoCount === 0) return { ok: false, reason: "no-photos" };
   if (photoCount > MAX_EVIDENCE_PHOTOS) return { ok: false, reason: "too-many-photos" };
   const schedule = scheduleOf(row.schedule);

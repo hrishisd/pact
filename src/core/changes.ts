@@ -21,9 +21,9 @@ import { ankiDueByOrder, minutesFrom, NIGHT_STARTS_HOUR, type DayClock } from ".
 export interface ChangeableTerms {
   name: string;
   description: string;
-  /** Bedtime pacts only; null for Camera and Anki. */
+  /** Bedtime pacts only; null for Camera, Photo and Anki. */
   inBedBy: ClockTime | null;
-  /** Camera and Anki, or null for midnight. */
+  /** Camera, Photo and Anki, or null for midnight. */
   dueBy: ClockTime | null;
   startDate: LocalDate | null;
   endDate: LocalDate | null;
@@ -163,7 +163,7 @@ function scheduleEffect(before: Schedule, after: Schedule): TermEffect | null {
 
 /**
  * How late a due-by time (null for midnight) is in a day on the clock `day`,
- * in minutes. A Camera day ends at midnight, so no due-by time is the latest.
+ * in minutes. A Camera or Photo day ends at midnight, so no due-by time is the latest.
  * An Anki day runs from its rollover hour, so a time the morning after is
  * later than midnight. A bedtime night has its in-bed-by time instead.
  */

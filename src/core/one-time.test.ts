@@ -349,6 +349,7 @@ describe("Today", () => {
         cards: [
           {
             kind: "evidence",
+            evidenceKind: "camera",
             pactId: dentist,
             name: "Dentist",
             penaltyCents: 500,
