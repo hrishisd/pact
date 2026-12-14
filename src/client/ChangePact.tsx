@@ -6,6 +6,7 @@
 
 import { useEffect, useState } from "react";
 import type { Json } from "../shared/api.ts";
+import { isBedtimePact } from "../shared/evidence-kinds.ts";
 import { isOncePerPeriod } from "../shared/schedules.ts";
 import { termsOf } from "../shared/terms.ts";
 import {
@@ -28,10 +29,17 @@ import {
   termsOfKind,
   type Term,
 } from "./change-terms.tsx";
-import { formatDate, listNames, money, remindersText, termLabel } from "./format.ts";
+import { formatDate, listNames, money, parseCents, remindersText, termLabel } from "./format.ts";
 import { formOf, termsOfForm, type Form } from "./pact-form.ts";
-import { ListsFailed, PactFormStep, PROBLEMS, usePactFormLists, type FormStep } from "./pact-form-steps.tsx";
-import { LoadedFound, Sheet, useLoad, useSend } from "./ui.tsx";
+import {
+  ListsFailed,
+  PactFormStep,
+  PROBLEMS,
+  usePactFormLists,
+  type FormStep,
+  type PactFormLists,
+} from "./pact-form-steps.tsx";
+import { LoadedFound, settleUnlessDropped, Sheet, useLoad, useSend } from "./ui.tsx";
 
 type Pact = Json<PactTerms>;
 
@@ -160,7 +168,10 @@ function ChangeForm({
   const [step, setStep] = useState<FormStep | null>(null);
   // As on Create pact: a list that didn't load says so, rather than looking empty.
   const lists = usePactFormLists();
-  const [verdict, setVerdict] = useState<Verdict>({ kind: "loading" });
+  // The last verdict, with the `asked` it answers: one for other terms is never shown as this one's.
+  const [checked, setChecked] = useState<{ asked: string; verdict: Verdict } | null>(null);
+  // Try again counts up, which asks afresh about the same terms.
+  const [tries, setTries] = useState(0);
   const {
     busy: sending,
     error: sendError,
@@ -179,36 +190,46 @@ function ChangeForm({
   const update = (change: Partial<Form>) => setForm((f) => ({ ...f, ...change }));
 
   const change = changeOf(form, "", loaded);
-  const key = JSON.stringify(change);
+  const asked = JSON.stringify([change, tries]);
   useEffect(() => {
-    if ("problem" in change) return setVerdict({ kind: "refused", text: REFUSAL_TEXT[change.problem] });
-    let current = true;
+    if ("problem" in change) return;
+    let drop = () => {};
     const timer = window.setTimeout(() => {
-      api.changePreview(pact.id, change).then(
+      drop = settleUnlessDropped(
+        api.changePreview(pact.id, change),
         (result) => {
-          if (!current) return;
           if (!result.ok && result.reason === "terms-changed") onTermsChanged();
-          setVerdict(
-            result.ok
+          setChecked({
+            asked,
+            verdict: result.ok
               ? { kind: "loaded", preview: result.preview }
               : { kind: "refused", text: REFUSAL_TEXT[result.reason] },
-          );
+          });
         },
-        (error: unknown) => current && setVerdict({ kind: "failed", error }),
+        (error) => setChecked({ asked, verdict: { kind: "failed", error } }),
       );
     }, PREVIEW_DELAY_MS);
     return () => {
-      current = false;
       window.clearTimeout(timer);
+      drop();
     };
-  }, [key]);
+  }, [asked]);
+  const verdict: Verdict =
+    "problem" in change
+      ? { kind: "refused", text: REFUSAL_TEXT[change.problem] }
+      : checked?.asked === asked
+        ? checked.verdict
+        : { kind: "loading" };
 
   const send = () => {
     const sent = changeOf(form, note, loaded);
     if (!("problem" in sent)) sendChange(sent);
   };
 
-  const changes = verdict.kind === "loaded" ? verdict.preview.changes : [];
+  // The core's judgement of each changed term, once it has judged these terms.
+  const changes = verdict.kind === "loaded" ? verdict.preview.changes : null;
+  // Until then, the pact as the form has it, so an edited row can show its new value.
+  const edited = changes === null ? editedPact(pact, form, lists) : null;
   const reviewerNames = pact.reviewers.map((r) => r.name);
 
   const sheet = step !== null && (
@@ -247,21 +268,33 @@ function ChangeForm({
           // Every 2 weeks and Once a month have nothing in their schedule to change, and their first period has opened.
           .filter((term) => !(isOncePerPeriod(pact.schedule) && (term === "schedule" || term === "start-date")))
           .map((term) => {
-            const changed = changes.find((c) => c.term === term);
+            const judged = changes?.find((c) => c.term === term);
+            const before = valueOf(term, pact);
+            const after = edited === null ? before : valueOf(term, edited);
+            const unjudged = after !== before;
             return (
-              <div key={term} className={changed ? `termrow changed ${changed.effect}` : "termrow"}>
+              <div
+                key={term}
+                className={
+                  judged ? `termrow changed ${judged.effect}` : unjudged ? "termrow changed unjudged" : "termrow"
+                }
+              >
                 <dt>{termLabel(term, pact.schedule)}</dt>
                 <dd>
-                  {changed ? (
+                  {judged ? (
                     <>
-                      <s>{changeValue(changed, "before")}</s>
-                      {changeValue(changed, "after")}
-                      <span className={`tagline t-${changed.effect}`}>{effectText(changed)}</span>
+                      <s>{changeValue(judged, "before")}</s>
+                      {changeValue(judged, "after")}
+                      <span className={`tagline t-${judged.effect}`}>{effectText(judged)}</span>
                     </>
-                  ) : term === "reminders" ? (
-                    remindersText(pact.reminders)
+                  ) : unjudged ? (
+                    <>
+                      <s>{before}</s>
+                      {after}
+                      {verdict.kind === "loading" && <span className="tagline">Checking…</span>}
+                    </>
                   ) : (
-                    currentValue(term, pact)
+                    before
                   )}
                 </dd>
                 <button className="btn sm" onClick={() => setStep(STEP_OF[term])}>
@@ -273,6 +306,7 @@ function ChangeForm({
       </dl>
       <VerdictBox
         verdict={verdict}
+        onTryAgain={() => setTries((n) => n + 1)}
         pactName={pact.name}
         open={openOccurrenceText(pact.schedule)}
         oneTime={pact.schedule.kind === "one-time"}
@@ -302,7 +336,62 @@ function ChangeForm({
   );
 }
 
+/** A term's value as its row shows it. */
+function valueOf(term: Term, pact: Pact): string {
+  return term === "reminders" ? remindersText(pact.reminders) : currentValue(term, pact);
+}
+
+/**
+ * The pact with the form's terms, so a row can show an edit before the core
+ * has judged it. A field left empty keeps the pact's value, and names come
+ * from the form's lists, else the pact's own.
+ */
+function editedPact(pact: Pact, form: Form, lists: PactFormLists): Pact {
+  const was = formOf(pact);
+  const terms = termsOfForm({
+    ...form,
+    penalty: parseCents(form.penalty) === null ? was.penalty : form.penalty,
+    recipientId: form.recipientId ?? was.recipientId,
+    inBedBy: form.inBedBy || was.inBedBy,
+    deadline: form.deadline || was.deadline,
+    ...(form.dueByOn && form.dueBy === "" && { dueByOn: was.dueByOn, dueBy: was.dueBy }),
+    reminders: form.reminders.every((r) => /\d\d:\d\d$/.test(r)) ? form.reminders : was.reminders,
+  });
+  if ("problem" in terms) return pact;
+  const people = [...pact.reviewers, ...(lists.friends ?? [])];
+  // Always Fixed days for a bedtime or Anki pact, whose kind of schedule is fixed.
+  const days = terms.schedule.kind === "fixed-days" ? terms.schedule : null;
+  const byKind: Pact = isBedtimePact(pact)
+    ? { ...pact, inBedBy: terms.inBedBy ?? pact.inBedBy, schedule: days ?? pact.schedule }
+    : pact.evidenceKind === "anki"
+      ? {
+          ...pact,
+          dueBy: terms.dueBy ?? null,
+          schedule: days ?? pact.schedule,
+          anki:
+            terms.ankiDeckId === undefined || terms.ankiDeckId === pact.anki.deckId
+              ? pact.anki
+              : { ...pact.anki, deckId: terms.ankiDeckId, deckName: form.ankiDeckName },
+        }
+      : { ...pact, dueBy: terms.dueBy ?? null, schedule: terms.schedule };
+  return {
+    ...byKind,
+    name: terms.name,
+    description: terms.description,
+    startDate: terms.startDate ?? null,
+    endDate: terms.endDate ?? null,
+    penaltyCents: terms.penaltyCents,
+    recipient: lists.recipients?.find((r) => r.id === terms.recipientId) ?? pact.recipient,
+    // Sorted by name, as a pact's are.
+    reviewers: terms.reviewerIds
+      .map((id) => people.find((person) => person.id === id) ?? { id, name: "…" })
+      .sort((a, b) => a.name.localeCompare(b.name, "en-US")),
+    reminders: terms.reminders ?? pact.reminders,
+  };
+}
+
 function buttonText(verdict: Verdict): string {
+  if (verdict.kind === "loading") return "Checking…";
   if (verdict.kind !== "loaded") return "Apply change";
   const { outcome } = verdict.preview;
   switch (outcome.kind) {
@@ -316,18 +405,19 @@ function buttonText(verdict: Verdict): string {
   }
 }
 
-/** The core's verdict on the whole change, in words. */
 /**
- * `open` names the occurrence open now, which keeps its terms: "Today", or
+ * The core's verdict on the whole change, in words. `open` names the occurrence open now, which keeps its terms: "Today", or
  * "This week". A `oneTime` pact's one occurrence takes the change at once.
  */
 function VerdictBox({
   verdict,
+  onTryAgain,
   pactName,
   open,
   oneTime,
 }: {
   verdict: Verdict;
+  onTryAgain: () => void;
   pactName: string;
   open: string;
   oneTime: boolean;
@@ -338,7 +428,10 @@ function VerdictBox({
     case "failed":
       return (
         <div className="verdict nothing">
-          Couldn't check the change. {failureText(verdict.error, "Check your connection.")}
+          <p>Couldn't check the change. {failureText(verdict.error, "Check your connection.")}</p>
+          <button className="btn sm" onClick={onTryAgain}>
+            Try again
+          </button>
         </div>
       );
     case "refused":
