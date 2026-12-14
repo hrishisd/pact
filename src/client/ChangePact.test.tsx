@@ -83,7 +83,7 @@ describe("the verdict on the change", () => {
     },
   } as ChangePreviewResponse;
 
-  test("after an edit it says Checking the change until the edited terms' own verdict comes, never an earlier one", async () => {
+  test("after an edit its row shows the new value, Checking, until the edited terms' own verdict comes, never an earlier one", async () => {
     let answerLower: (response: ChangePreviewResponse) => void = () => {};
     const lower = new Promise<ChangePreviewResponse>((resolve) => (answerLower = resolve));
     stubApi({
@@ -104,11 +104,45 @@ describe("the verdict on the change", () => {
     await user.click(within(sheet).getByRole("button", { name: "Done" }));
 
     expect(screen.getByText("Checking the change…")).toBeTruthy();
+    expect(row.querySelector("dd")!.textContent).toBe("$5 per miss$2 per missChecking…");
+    expect((screen.getByRole("button", { name: "Checking…" }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.queryByText("Enter an amount, like 5 or 2.50.")).toBeNull();
     expect(screen.queryByText("Nothing changed yet.", { selector: ".verdict" })).toBeNull();
     answerLower(LOWER);
     expect(await screen.findByText("Needs Ana's approval.")).toBeTruthy();
     expect((screen.getByRole("button", { name: "Send to Ana" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  const camera: Json<PactTerms> = { ...cameraPact(), evidenceKind: "camera", dueBy: "21:00", reminders: ["20:00"] };
+  const oura: Json<PactTerms> = {
+    ...cameraPact(),
+    evidenceKind: "oura",
+    description: "",
+    schedule: { kind: "fixed-days", days: ["mon", "tue"] },
+    inBedBy: "23:00",
+  };
+  const anki: Json<PactTerms> = {
+    ...cameraPact(),
+    evidenceKind: "anki",
+    description: "",
+    dueBy: null,
+    schedule: { kind: "fixed-days", days: ["mon", "tue"] },
+    anki: { deckId: "spanish", deckName: null, deckMissing: true, rolloverHour: 4 },
+  };
+  test.each<[string, Json<PactTerms>]>([
+    ["Camera", camera],
+    ["Oura Ring", oura],
+    ["Anki, its deck's name unknown", anki],
+  ])("a %s pact as loaded shows no row as edited while it's checked", async (_kind, pact) => {
+    stubApi({
+      pact: answers({ ok: true, pact }),
+      friends: answers([]),
+      recipients: answers([]),
+      changePreview: () => new Promise(() => {}),
+    });
+    renderChangePact();
+    expect(await screen.findByText("Checking the change…")).toBeTruthy();
+    expect(document.querySelector(".termrow.changed")).toBeNull();
   });
 
   test("a check that failed offers Try again, which checks again", async () => {
