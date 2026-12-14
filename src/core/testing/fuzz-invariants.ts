@@ -10,6 +10,7 @@
 // A violation that is a bug with a ticket goes in KNOWN below, so the run
 // carries on past it. Remove the entry with the fix.
 
+import { isPhotoKind } from "../../shared/evidence-kinds.ts";
 import { lastDayOf } from "../../shared/schedules.ts";
 import { termsOf } from "../../shared/terms.ts";
 import type {
@@ -881,8 +882,8 @@ export class Checks {
       if (pact.reviewers.some((reviewer) => reviewer.id === who.id)) broken("is reviewed by its owner");
       if (!Number.isInteger(pact.penaltyCents) || pact.penaltyCents <= 0) broken("has no penalty");
       if (pact.reminders.length > 5) broken("has more than 5 reminders");
-      if (pact.evidenceKind !== "camera" && (pact.schedule.kind !== "fixed-days" || pact.description !== "")) {
-        broken("isn't a Camera pact but has a Camera pact's terms");
+      if (!isPhotoKind(pact.evidenceKind) && (pact.schedule.kind !== "fixed-days" || pact.description !== "")) {
+        broken("isn't a Camera or Photo pact but has their terms");
       }
       if (pact.schedule.kind === "fixed-days" && pact.schedule.days.length === 0) broken("has no days");
       if (pact.schedule.kind === "one-time" && (pact.startDate !== null || pact.endDate !== null)) {

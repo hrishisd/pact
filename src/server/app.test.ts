@@ -833,6 +833,17 @@ describe("pacts", () => {
     expect((await owner.get(API_PATHS.pacts)).body).toEqual(serialized(core.pacts()));
   });
 
+  test("an owner creates a Photo pact, which goes through to the core as Photo", async () => {
+    const { owner, core, pact, createPact } = await ownerWithFriend();
+    const read = { ...pact, evidenceKind: "photo", name: "Read" } satisfies CreatePactRequest;
+
+    const pactId = await createPact(read);
+
+    const page = await owner.get<PactResponse>(API_PATHS.pact(pactId));
+    expect(page.body).toMatchObject({ ok: true, pact: { evidenceKind: "photo", name: "Read" } });
+    expect(page.body).toEqual(serialized(core.pact(pactId)));
+  });
+
   test("Today's Yesterday says how each pact due yesterday did, as the core has it", async () => {
     const { s, owner, core, createPact } = await ownerWithFriend();
     const pactId = await createPact();

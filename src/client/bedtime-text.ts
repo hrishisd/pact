@@ -5,7 +5,7 @@
 import { isBedtimeKind } from "../shared/evidence-kinds.ts";
 import type { BedtimeKind, EvidenceKind } from "../shared/types.ts";
 
-/** `kind` when it's a bedtime kind; undefined for Camera and Anki. */
+/** `kind` when it's a bedtime kind; undefined for Camera, Photo and Anki. */
 export function bedtimeKindOf(kind: EvidenceKind): BedtimeKind | undefined {
   return isBedtimeKind(kind) ? kind : undefined;
 }

@@ -23,6 +23,7 @@ export function termsOf(pact: CurrentTerms & Pick<PactTerms, "reminders">): Chan
   if (isBedtimePact(pact)) return { ...terms, schedule: pact.schedule, inBedBy: pact.inBedBy };
   switch (pact.evidenceKind) {
     case "camera":
+    case "photo":
       return { ...terms, schedule: pact.schedule, ...(pact.dueBy !== null && { dueBy: pact.dueBy }) };
     case "anki":
       return {

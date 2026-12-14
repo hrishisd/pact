@@ -32,7 +32,7 @@ const REMINDER_LATE_MS = 15 * 60 * 1000;
  * scheduler last looked (the pact's `reminded_through`), so a stopped
  * scheduler catches up, but drops those more than 15 minutes late and
  * tells the operator. A reminder goes off before its occurrence's due time
- * and only while it's useful: a Camera day with no evidence and not judged
+ * and only while it's useful: a Camera or Photo day with no evidence and not judged
  * (on Weekly count, any day of the week while its target isn't met or
  * waiting for approval), a scheduled bedtime night not judged yet (usually every
  * night, as its sleep arrives the next morning), an Anki day not judged yet, never one an

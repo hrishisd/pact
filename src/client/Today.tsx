@@ -42,6 +42,7 @@ import {
   type LocalDate,
   type PeriodKind,
   type PeriodProgress,
+  type PhotoKind,
 } from "../shared/types.ts";
 import { addDays, dayCount } from "../shared/calendar.ts";
 import { AnkiConnectionAlert, AnkiDeckMissing } from "./anki.tsx";
@@ -72,7 +73,7 @@ import { datesText } from "./excuse-days.tsx";
 import { firstName, plural } from "./vacation-text.ts";
 import { ExcuseSheet } from "./ExcuseSheet.tsx";
 import { Yesterday } from "./history.tsx";
-import { AutoIcon, CameraIcon } from "./icons.tsx";
+import { AutoIcon, CameraIcon, PhotoIcon } from "./icons.tsx";
 import { openItem, WaitingItemRow, type ItemOpeners } from "./item-page.tsx";
 import { usePhotoPicks } from "./photos.ts";
 import { VacationBanner } from "./VacationBanner.tsx";
@@ -584,7 +585,7 @@ function Item({
 
 /**
  * A day's or period's photo to take: by when, and on a period how far it
- * got, with Take photo. A day's due time is in orange.
+ * got, with Take photo (Add photo on a Photo pact). A day's due time is in orange.
  */
 function EvidenceRow({
   card,
@@ -620,7 +621,14 @@ function EvidenceRow({
           </div>
         )
       }
-      actions={<EvidenceForm pactId={card.pactId} period={period?.scheduleKind ?? null} onSubmitted={onSubmitted} />}
+      actions={
+        <EvidenceForm
+          pactId={card.pactId}
+          evidenceKind={card.evidenceKind}
+          period={period?.scheduleKind ?? null}
+          onSubmitted={onSubmitted}
+        />
+      }
       onOpen={onOpen}
     />
   );
@@ -1326,21 +1334,25 @@ function Waiting({
 }
 
 /**
- * Evidence on a row: live camera capture only (no photo library), one photo
- * at a time, each shrunk before it's shown, below the row once taken.
+ * Evidence on a row, one photo at a time, each shrunk before it's shown,
+ * below the row once taken. Camera is live capture only (no photo library);
+ * Photo lets the phone offer the library, the camera or a file.
  * Clicks stay inside the form rather than opening the pact. File excuse is
  * on the pact's page, until a day is Missed.
  */
 function EvidenceForm({
   pactId,
+  evidenceKind,
   period,
   onSubmitted,
 }: {
   pactId: string;
+  evidenceKind: PhotoKind;
   /** A period schedule's kind: a refused day can be made up on another. */
   period: PeriodKind | null;
   onSubmitted: () => void;
 }) {
+  const camera = evidenceKind === "camera";
   const {
     busy,
     error,
@@ -1359,22 +1371,29 @@ function EvidenceForm({
     (failure) =>
       uploadFailureText(
         failure,
-        "A photo was too large to send. Remove it and take it again.",
+        `A photo was too large to send. Remove it and ${camera ? "take it again" : "add another"}.`,
         "Couldn't send. Check your connection and try again.",
       ),
   );
   const picks = usePhotoPicks({
     max: MAX_EVIDENCE_PHOTOS,
-    unreadable: "That photo couldn't be read. Take it again.",
+    unreadable: `That photo couldn't be read. ${camera ? "Take it again" : "Add another"}.`,
     setError,
   });
   const { photos } = picks;
   return (
     <CardActions className={photos.length === 0 ? "trow-act evidence stack" : "trow-act evidence stack full"}>
-      <input ref={picks.input} type="file" accept="image/*" capture="environment" hidden onChange={picks.onChange} />
+      <input
+        ref={picks.input}
+        type="file"
+        accept="image/*"
+        capture={camera ? "environment" : undefined}
+        hidden
+        onChange={picks.onChange}
+      />
       {photos.length === 0 ? (
-        <button className="btn sm primary icon" aria-label="Take photo" onClick={picks.choose}>
-          <CameraIcon />
+        <button className="btn sm primary icon" aria-label={camera ? "Take photo" : "Add photo"} onClick={picks.choose}>
+          {camera ? <CameraIcon /> : <PhotoIcon />}
         </button>
       ) : (
         <>
@@ -1388,7 +1407,11 @@ function EvidenceForm({
               </div>
             ))}
             {photos.length < MAX_EVIDENCE_PHOTOS && (
-              <button className="ph-add" aria-label="Take another photo" onClick={picks.choose}>
+              <button
+                className="ph-add"
+                aria-label={camera ? "Take another photo" : "Add another photo"}
+                onClick={picks.choose}
+              >
                 +
               </button>
             )}
@@ -1405,7 +1428,7 @@ function EvidenceForm({
 
 const REFUSAL_TEXT: Record<SubmitEvidenceRefusal, string> = {
   "pact-not-found": "This pact wasn't found.",
-  "no-photos": "Take a photo first.",
+  "no-photos": "Add a photo first.",
   "too-many-photos": `You can send at most ${MAX_EVIDENCE_PHOTOS} photos.`,
   "not-open": "This day has closed. Photos count only until the due time.",
   "evidence-waiting": "Today's photo is already waiting for approval.",

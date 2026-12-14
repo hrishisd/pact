@@ -591,3 +591,58 @@ test("migration 39: pacts and connections keep their rows and references, and ta
   );
   db.close();
 });
+
+test("migration 40: pacts keep their rows and references, and take Photo", () => {
+  // At migration 39: a Camera pact with an occurrence.
+  const seeded = openDatabase(path, migrations.slice(0, 39));
+  seeded.exec(`
+    INSERT INTO account (id, email, email_key, name, timezone, created_at)
+      VALUES ('owner', 'owner@example.test', 'owner@example.test', 'owner', 'America/New_York', '2026-01-01T00:00:00Z');
+    INSERT INTO recipient (id, owner_account_id, name, created_at)
+      VALUES ('sam', 'owner', 'Sam', '2026-01-01T00:00:00Z');
+    INSERT INTO pact (id, owner_account_id, name, description, evidence_kind, schedule, penalty_cents,
+                      recipient_id, stage, first_occurrence, created_at, judged_through, due_by, reminders)
+      VALUES ('gym', 'owner', 'Gym', 'A photo at the gym', 'camera', '{"kind":"fixed-days","days":["mon"]}', 500,
+              'sam', 'active', '2026-01-05', '2026-01-01T00:00:00Z', '2026-01-05', '21:00', '["18:00"]');
+    INSERT INTO occurrence (pact_id, date, outcome, judged_at)
+      VALUES ('gym', '2026-01-05', 'missed', '2026-01-06T02:00:00Z');
+  `);
+  const pactColumns = seeded.pragma("table_info(pact)");
+  const pactBefore = seeded.prepare("SELECT * FROM pact").get() as Record<string, unknown>;
+  const occurrenceBefore = seeded.prepare("SELECT * FROM occurrence").get() as Record<string, unknown>;
+  seeded.close();
+
+  const db = openDatabase(path, migrations.slice(0, 40));
+
+  // Every column kept, in order; only the evidence kind's CHECK changed.
+  expect(db.pragma("table_info(pact)")).toEqual(pactColumns);
+  expect(db.prepare("SELECT * FROM pact").get()).toEqual(pactBefore);
+  expect(db.prepare("SELECT * FROM occurrence").get()).toEqual(occurrenceBefore);
+  expect(db.pragma("index_list(pact)")).toEqual([
+    expect.objectContaining({ name: "pact_owner" }),
+    expect.objectContaining({ name: "sqlite_autoindex_pact_1" }),
+  ]);
+  expect(db.pragma("foreign_key_check")).toEqual([]);
+
+  db.prepare(
+    `INSERT INTO pact (id, owner_account_id, name, description, evidence_kind, schedule, penalty_cents,
+                       recipient_id, stage, first_occurrence, created_at)
+     VALUES ('read', 'owner', 'Read', 'A page read', 'photo', '{"kind":"once-a-month"}', 500, 'sam',
+             'active', '2026-01-01', '2026-01-01T00:00:00Z')`,
+  ).run();
+  expect(() =>
+    db
+      .prepare(
+        `INSERT INTO pact (id, owner_account_id, name, description, evidence_kind, schedule, penalty_cents,
+                           recipient_id, stage, first_occurrence, created_at)
+         VALUES ('run', 'owner', 'Run', '', 'strava', '{"kind":"fixed-days","days":["mon"]}', 500, 'sam',
+                 'active', '2026-01-05', '2026-01-01T00:00:00Z')`,
+      )
+      .run(),
+  ).toThrow(/CHECK constraint failed/);
+  // The references to the rebuilt pact are enforced.
+  expect(() => db.prepare("INSERT INTO occurrence (pact_id, date) VALUES ('none', '2026-01-05')").run()).toThrow(
+    /FOREIGN KEY constraint failed/,
+  );
+  db.close();
+});

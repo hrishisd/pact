@@ -676,6 +676,7 @@ describe("Today's headings", () => {
   test("a Missed day is under Needs action; what's due today and later each have a heading and a total", async () => {
     const piano: Json<TodayToDoCard> = {
       kind: "evidence",
+      evidenceKind: "camera",
       pactId: "piano",
       name: "Piano",
       penaltyCents: 500,
@@ -724,6 +725,7 @@ describe("Today's headings", () => {
   test("a To do due more than 7 days out is under Due later, not This week", async () => {
     const visa: Json<TodayToDoCard> = {
       kind: "evidence",
+      evidenceKind: "camera",
       pactId: "visa",
       name: "Visa",
       penaltyCents: 5000,
@@ -774,6 +776,7 @@ describe("a Once a month or Every 2 weeks pact on Today", () => {
   /** A period card: January 2026 (due at midnight ending Sat Jan 31), or with `over` another. */
   const periodCard = (over: Partial<Json<TodayToDoCard>> = {}): Json<TodayToDoCard> => ({
     kind: "evidence",
+    evidenceKind: "camera",
     pactId: "call",
     name: "Call Grandma",
     penaltyCents: 2000,
@@ -795,6 +798,19 @@ describe("a Once a month or Every 2 weeks pact on Today", () => {
     expect(later.textContent).toContain("0 of 1 · by Sat Jan 31");
     expect(within(later).getByRole("button", { name: "Take photo" })).toBeTruthy();
     expect(within(later).queryByRole("button", { name: "File excuse" })).toBeNull();
+  });
+
+  test("a Camera pact's photo comes from the camera only; a Photo pact's also from the library or a file", async () => {
+    const read = periodCard({ pactId: "read", name: "Read", evidenceKind: "photo" });
+    stubApi({ today: answers(today({ kind: "later", cards: [periodCard(), read] })) });
+    renderToday();
+    const camera = (await screen.findByRole("heading", { name: "Call Grandma" })).closest("article")!;
+    const photo = screen.getByRole("heading", { name: "Read" }).closest("article")!;
+
+    expect(within(camera).getByRole("button", { name: "Take photo" })).toBeTruthy();
+    expect(camera.querySelector('input[type="file"]')!.getAttribute("capture")).toBe("environment");
+    expect(within(photo).getByRole("button", { name: "Add photo" })).toBeTruthy();
+    expect(photo.querySelector('input[type="file"]')!.hasAttribute("capture")).toBe(false);
   });
 
   test("the section is These 2 weeks for 2 weeks only, and Due later for both", async () => {

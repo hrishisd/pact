@@ -1,6 +1,6 @@
 // What an evidence kind says about its pacts, for the core and the client alike.
 
-import { BEDTIME_KINDS, type BedtimeKind, type EvidenceKind } from "./types.ts";
+import { BEDTIME_KINDS, PHOTO_KINDS, type BedtimeKind, type EvidenceKind, type PhotoKind } from "./types.ts";
 
 /**
  * Whether pacts of `kind` are bedtime pacts: Fixed days nights with an
@@ -17,4 +17,13 @@ export function isBedtimePact<T extends { evidenceKind: EvidenceKind }>(
   pact: T,
 ): pact is Extract<T, { evidenceKind: BedtimeKind }> {
   return isBedtimeKind(pact.evidenceKind);
+}
+
+/**
+ * Whether pacts of `kind` are Camera or Photo pacts: the owner submits
+ * a photo for a reviewer to check, on any schedule. The two follow the same
+ * rules; only how the Today row picks the photo differs.
+ */
+export function isPhotoKind(kind: EvidenceKind): kind is PhotoKind {
+  return (PHOTO_KINDS as readonly EvidenceKind[]).includes(kind);
 }

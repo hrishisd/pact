@@ -262,6 +262,37 @@ function weekStartsFromThursday(offered: boolean) {
   };
 }
 
+test("the Photo tile makes a Photo pact, with what the photo will show and every schedule Camera has", async () => {
+  const spies = stubApi({
+    friends: answers([{ id: "ana", name: "Ana" }]),
+    recipients: answers([{ id: "sam", name: "Sam" }]),
+    firstOccurrence: answers({ ok: true, firstOccurrence: { date: "2026-01-05", dueAt: "2026-01-06T05:00:00Z" } }),
+    createPact: answers({ ok: true, pactId: "read" }),
+  });
+  const { user } = renderWithUser(
+    <CreatePact connections={noConnections} onCancel={vi.fn()} onCreated={vi.fn()} onInvite={vi.fn()} />,
+  );
+  const next = () => user.click(screen.getByRole("button", { name: "Next" }));
+  expect(screen.getByRole("button", { name: /^Photo/ }).textContent).toContain("Upload a photo or take one");
+  await user.click(screen.getByRole("button", { name: /^Photo/ }));
+  await user.type(screen.getByLabelText(/^Name/), "Read");
+  await user.type(screen.getByLabelText(/^What will your photo show/), "The page I'm on");
+  await next();
+  expect(screen.getByRole("radiogroup", { name: "How often?" })).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Every day" }));
+  await next();
+  await user.type(screen.getByLabelText(/^Penalty per miss/), "5");
+  await next();
+  await user.click(await screen.findByRole("checkbox", { name: "Ana" }));
+  await next();
+  await next();
+  await user.click(screen.getByRole("button", { name: "Create pact" }));
+
+  expect(spies.createPact).toHaveBeenCalledWith(
+    expect.objectContaining({ evidenceKind: "photo", name: "Read", description: "The page I'm on" }),
+  );
+});
+
 async function toWeeklySchedule(user: ReturnType<typeof renderWithUser>["user"]) {
   await user.click(screen.getByRole("button", { name: /^Camera/ }));
   await user.type(screen.getByLabelText(/^Name/), "Gym");

@@ -4,7 +4,7 @@
 
 import { parseDatedReminder } from "../shared/calendar.ts";
 import type { Json } from "../shared/api.ts";
-import { isBedtimeKind, isBedtimePact } from "../shared/evidence-kinds.ts";
+import { isBedtimeKind, isBedtimePact, isPhotoKind } from "../shared/evidence-kinds.ts";
 import type { ChangeTerms, EvidenceKind, PactTerms, Schedule, Weekday } from "../shared/types.ts";
 import { termsOfKind, type Term } from "./change-terms.tsx";
 import { centsInputText, parseCents } from "./format.ts";
@@ -23,8 +23,8 @@ export interface Form {
   name: string;
   description: string;
   /**
-   * The kind of schedule picked on Camera. It stays as picked when the
-   * evidence kind changes, so going back to Camera finds it; read it through
+   * The kind of schedule picked on Camera or Photo. It stays as picked when the
+   * evidence kind changes, so going back to Camera or Photo finds it; read it through
    * `scheduleKindOf`.
    */
   scheduleKind: Schedule["kind"];
@@ -36,7 +36,7 @@ export interface Form {
   deadline: string;
   /** One-time only: evidence counts from creation until the deadline, rather than on its date only. */
   submitAnytime: boolean;
-  /** Camera and Anki: whether evidence is due by a set time instead of midnight. */
+  /** Camera, Photo and Anki: whether evidence is due by a set time instead of midnight. */
   dueByOn: boolean;
   /** "HH:MM" as the time field gives it, or "" until picked. */
   dueBy: string;
@@ -59,9 +59,9 @@ export interface Form {
   reminders: string[];
 }
 
-/** The kind of schedule the form makes: only Camera has the others, so bedtime and Anki pacts make Fixed days. */
+/** The kind of schedule the form makes: only Camera and Photo have the others, so bedtime and Anki pacts make Fixed days. */
 export function scheduleKindOf(form: Pick<Form, "kind" | "scheduleKind">): Schedule["kind"] {
-  return form.kind === "camera" ? form.scheduleKind : "fixed-days";
+  return isPhotoKind(form.kind) ? form.scheduleKind : "fixed-days";
 }
 
 export const EMPTY_FORM: Form = {
@@ -161,7 +161,7 @@ export function termsOfForm(form: Form): ChangeTerms | { problem: "no-amount" | 
   if (form.recipientId === null) return { problem: "no-recipient" };
   return {
     name: form.name.trim(),
-    description: form.kind === "camera" ? form.description.trim() : "",
+    description: isPhotoKind(form.kind) ? form.description.trim() : "",
     ...(isBedtimeKind(form.kind) && { inBedBy: form.inBedBy }),
     ...(form.kind === "anki" && form.ankiDeckId !== null && { ankiDeckId: form.ankiDeckId }),
     ...optionalTimes(form),

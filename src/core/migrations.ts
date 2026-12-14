@@ -1037,4 +1037,54 @@ export const migrations: readonly Migration[] = [
   ALTER TABLE occurrence ADD COLUMN bedtime_source TEXT;
   `,
   },
+  // 40: Photo
+  {
+    foreignKeysOff: true,
+    sql: `
+  -- The evidence kind Photo: a Camera pact whose photo can also come from
+  -- the library or a file. SQLite can't change a CHECK constraint, so pact
+  -- is rebuilt by SQLite's 12-step procedure, as migration 39 rebuilt it.
+  -- pact has one index (pact_owner) and no triggers; no view reads it. The
+  -- tables that reference pact do so by name, so they reference the new one
+  -- once it's renamed.
+  CREATE TABLE pact_new (
+    id TEXT PRIMARY KEY,
+    owner_account_id TEXT NOT NULL REFERENCES account (id),
+    name TEXT NOT NULL,
+    description TEXT NOT NULL,
+    evidence_kind TEXT NOT NULL CHECK (evidence_kind IN ('camera', 'photo', 'oura', 'anki', 'apple_health')),
+    schedule TEXT NOT NULL, -- JSON, the shared Schedule type
+    penalty_cents INTEGER NOT NULL CHECK (penalty_cents > 0),
+    recipient_id TEXT NOT NULL REFERENCES recipient (id),
+    stage TEXT NOT NULL CHECK (stage IN ('active', 'ended')),
+    first_occurrence TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    judged_through TEXT,
+    reviewers_notified_at TEXT,
+    in_bed_by TEXT,
+    ended_at TEXT,
+    due_by TEXT,
+    start_date TEXT,
+    end_date TEXT,
+    reminders TEXT NOT NULL DEFAULT '[]',
+    reminded_through TEXT,
+    anki_deck_id TEXT,
+    anki_rollover_hour INTEGER CHECK (anki_rollover_hour BETWEEN 0 AND 23),
+    end_approved_at TEXT,
+    CHECK ((evidence_kind = 'anki') = (anki_deck_id IS NOT NULL)),
+    CHECK ((evidence_kind = 'anki') = (anki_rollover_hour IS NOT NULL))
+  );
+  INSERT INTO pact_new (id, owner_account_id, name, description, evidence_kind, schedule, penalty_cents,
+                        recipient_id, stage, first_occurrence, created_at, judged_through,
+                        reviewers_notified_at, in_bed_by, ended_at, due_by, start_date, end_date, reminders,
+                        reminded_through, anki_deck_id, anki_rollover_hour, end_approved_at)
+    SELECT id, owner_account_id, name, description, evidence_kind, schedule, penalty_cents, recipient_id, stage,
+           first_occurrence, created_at, judged_through, reviewers_notified_at, in_bed_by, ended_at, due_by,
+           start_date, end_date, reminders, reminded_through, anki_deck_id, anki_rollover_hour, end_approved_at
+    FROM pact;
+  DROP TABLE pact;
+  ALTER TABLE pact_new RENAME TO pact;
+  CREATE INDEX pact_owner ON pact (owner_account_id);
+  `,
+  },
 ];

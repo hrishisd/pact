@@ -831,6 +831,7 @@ describe("Today", () => {
       expect.objectContaining({ pactId: gym, dueAt: s.at("Thu+1 00:00") }),
       {
         kind: "evidence",
+        evidenceKind: "camera",
         pactId: piano,
         name: "Piano",
         penaltyCents: 500,

@@ -95,20 +95,20 @@ export type Schedule =
   /** Each listed weekday, in the owner's timezone, is its own occurrence. Listed Monday first, no repeats. */
   | { kind: "fixed-days"; days: Weekday[] }
   /**
-   * Camera only: each Mon–Sun week is one occurrence, Satisfied once `target` days
+   * Camera and Photo only: each Mon–Sun week is one occurrence, Satisfied once `target` days
    * of it have approved evidence (at most one counts per day): a whole number
    * from 1 to `MAX_WEEKLY_TARGET`.
    */
   | { kind: "weekly-count"; target: number }
   /**
-   * Camera only: each two Mon–Sun weeks, counted from the first occurrence (a
+   * Camera and Photo only: each two Mon–Sun weeks, counted from the first occurrence (a
    * Monday), are one occurrence, Satisfied once a day of them has approved evidence.
    */
   | { kind: "every-2-weeks" }
-  /** Camera only: each calendar month is one occurrence, Satisfied once a day of it has approved evidence. */
+  /** Camera and Photo only: each calendar month is one occurrence, Satisfied once a day of it has approved evidence. */
   | { kind: "once-a-month" }
   /**
-   * Camera only: one occurrence, due at the deadline: `deadline`, a day in
+   * Camera and Photo only: one occurrence, due at the deadline: `deadline`, a day in
    * the owner's timezone, at the pact's due-by time, or else the midnight
    * ending it. With `submitAnytime` off, evidence counts only on that day;
    * on, from the pact's creation until the deadline.
@@ -119,8 +119,16 @@ export type Schedule =
 export const MAX_WEEKLY_TARGET = 7;
 
 /** How a pact's evidence is gathered. Picked at creation and never changes. */
-export const EVIDENCE_KINDS = ["camera", "oura", "anki", "apple_health"] as const;
+export const EVIDENCE_KINDS = ["camera", "photo", "oura", "anki", "apple_health"] as const;
 export type EvidenceKind = (typeof EVIDENCE_KINDS)[number];
+
+/**
+ * The evidence kinds of Camera and Photo pacts: the owner submits a photo and a reviewer
+ * checks it (`isPhotoKind`). They differ only in where the photo comes from:
+ * Camera takes it live, Photo also takes one from the library or a file.
+ */
+export const PHOTO_KINDS = ["camera", "photo"] as const satisfies readonly EvidenceKind[];
+export type PhotoKind = (typeof PHOTO_KINDS)[number];
 
 /**
  * The evidence kinds of bedtime pacts: each occurrence is a night, judged by
@@ -129,13 +137,13 @@ export type EvidenceKind = (typeof EVIDENCE_KINDS)[number];
 export const BEDTIME_KINDS = ["oura", "apple_health"] as const satisfies readonly EvidenceKind[];
 export type BedtimeKind = (typeof BEDTIME_KINDS)[number];
 
-/** A service that supplies evidence: every evidence kind but Camera. */
-export type ConnectionService = Exclude<EvidenceKind, "camera">;
+/** A service that supplies evidence: every evidence kind but Camera and Photo. */
+export type ConnectionService = Exclude<EvidenceKind, PhotoKind>;
 
 export interface NewPact {
   evidenceKind: EvidenceKind;
   name: string;
-  /** For Camera: what the photo will show. Bedtime and Anki pacts have none. */
+  /** For Camera and Photo: what the photo will show. Bedtime and Anki pacts have none. */
   description: string;
   /**
    * Bedtime pacts only: the in-bed-by time. An evening time (from 18:00) is due
@@ -143,7 +151,7 @@ export interface NewPact {
    */
   inBedBy?: ClockTime;
   /**
-   * Camera and Anki, optional: the due-by time, after 00:00. Evidence is due
+   * Camera, Photo and Anki, optional: the due-by time, after 00:00. Evidence is due
    * by it each day instead of midnight, and the day is judged then. On an
    * Anki pact it runs from noon through the collection's rollover hour: a
    * time up to the rollover hour is the morning after, still the evening's
@@ -256,7 +264,7 @@ export interface PactTiming {
   evidenceKind?: EvidenceKind;
   /** Bedtime pacts only: see `NewPact.inBedBy`. */
   inBedBy?: ClockTime;
-  /** Camera and Anki: see `NewPact.dueBy`. */
+  /** Camera, Photo and Anki: see `NewPact.dueBy`. */
   dueBy?: ClockTime;
   /** See `NewPact.startDate`. */
   startDate?: LocalDate;
@@ -370,7 +378,7 @@ interface PactPageTerms {
   id: string;
   /**
    * When the owner is reminded, each a clock time in their timezone, in the order
-   * they go off. On a Camera pact: that time on each scheduled day, before
+   * they go off. On a Camera or Photo pact: that time on each scheduled day, before
    * the day's due time, while it has no evidence. On a bedtime pact: each
    * scheduled night (from 18:00 that evening, else the morning after), before
    * the in-bed-by time, unless the night is already judged. Neither fires on
@@ -418,7 +426,7 @@ interface PactPageTerms {
  */
 export type CurrentTerms = TermsByKind & {
   name: string;
-  /** For Camera: what the photo will show. Empty for the others. */
+  /** For Camera and Photo: what the photo will show. Empty for the others. */
   description: string;
   /** Or null: see `NewPact.startDate`. */
   startDate: LocalDate | null;
@@ -433,7 +441,7 @@ export type CurrentTerms = TermsByKind & {
 /** The terms that depend on how the pact's evidence is gathered. */
 export type TermsByKind =
   | {
-      evidenceKind: "camera";
+      evidenceKind: PhotoKind;
       schedule: Schedule;
       /** The due-by time, or null for midnight. */
       dueBy: ClockTime | null;
@@ -1211,13 +1219,15 @@ interface TodayPactCard {
 }
 
 /**
- * A Camera pact whose occurrence is open today and still takes evidence
+ * A Camera or Photo pact whose occurrence is open today and still takes evidence
  * today. A period (`period` set) shows while today has none and the period's
  * target isn't met or waiting for approval: on Every 2 weeks and Once a
  * month, under To do in its reminder window, else under Later.
  */
 export interface TodayToDoCard extends TodayPactCard {
   kind: "evidence";
+  /** Camera takes the photo live; Photo also takes one from the library or a file. */
+  evidenceKind: PhotoKind;
   /**
    * What a miss would cost now: the penalty, or on Weekly count the penalty
    * for each day still short of the target (`missedPenaltyCents`).
@@ -1301,7 +1311,7 @@ export interface TodayMissedCard extends TodayPactCard {
 export type MissedDetail =
   | OccurrenceDetail
   /**
-   * Today's occurrence of a Camera pact, Missed at its due-by time with no
+   * Today's occurrence of a Camera or Photo pact, Missed at its due-by time with no
    * evidence: it shows as Closed.
    */
   | { kind: "closed"; dueBy: ClockTime }

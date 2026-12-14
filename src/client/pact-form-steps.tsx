@@ -21,7 +21,7 @@ import {
   type WeekStartsRequest,
 } from "../shared/types.ts";
 import { addDays } from "../shared/calendar.ts";
-import { isBedtimeKind } from "../shared/evidence-kinds.ts";
+import { isBedtimeKind, isPhotoKind } from "../shared/evidence-kinds.ts";
 import { isOncePerPeriod, lastDayOf, type OncePerPeriodKind } from "../shared/schedules.ts";
 import { api, failureText, TEXT_TOO_LONG_TEXT } from "./api.ts";
 import { BEDTIME_TEXT, bedtimeKindOf } from "./bedtime-text.ts";
@@ -407,7 +407,7 @@ function ScheduleStep({
   return (
     <>
       <h2>Schedule</h2>
-      {form.kind === "camera" && !kindFixed && (
+      {isPhotoKind(form.kind) && !kindFixed && (
         <div className="field">
           <span>How often?</span>
           <div className="stack" role="radiogroup" aria-label="How often?">
@@ -811,7 +811,7 @@ function FirstPeriodChoice({
   editing?: string;
 }) {
   const schedule = { kind };
-  const { state } = useLoad(() => api.firstOccurrence({ schedule, evidenceKind: "camera", editing }));
+  const { state } = useLoad(() => api.firstOccurrence({ schedule, evidenceKind: form.kind, editing }));
   const result = loadedData(state);
   const offered = result?.ok ? result.offered : undefined;
   const daysLeft = offered?.current?.daysLeft ?? 0;

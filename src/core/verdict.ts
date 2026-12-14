@@ -127,12 +127,12 @@ export function missedPenaltyCents(penaltyCents: number, target: number, approve
  *   waiting for a decision defers judging, unless an approved cover already
  *   holds the occurrence: then it's Excused, and a later approval makes it
  *   Satisfied.
- * - A Camera day is judged at its due time, or when a decision after that
+ * - A Camera or Photo day is judged at its due time, or when a decision after that
  *   decides it. A rejection is final: with no approved cover it judges the day
  *   Missed at once, open or not. Rejected evidence on a period
  *   just doesn't count; a period is short by its target less its approved days.
  * - An Anki day is Satisfied when a check finds its deck finished before its
- *   due time; at its due time it's judged as a Camera day with no evidence,
+ *   due time; at its due time it's judged as a Camera or Photo day with no evidence,
  *   unless a check that started before then is still running.
  * - A bedtime night is judged when its first main sleep arrives:
  *   Satisfied if it starts before the in-bed-by time, else Missed, or Excused

@@ -4,7 +4,7 @@
 import { APP_PATHS } from "../shared/api.ts";
 import { addDays, dayCount } from "../shared/calendar.ts";
 import { money, scheduleText } from "../shared/format.ts";
-import { isBedtimeKind } from "../shared/evidence-kinds.ts";
+import { isBedtimeKind, isPhotoKind } from "../shared/evidence-kinds.ts";
 import { isOncePerPeriod, lastDayOf } from "../shared/schedules.ts";
 import type {
   AccountId,
@@ -364,9 +364,10 @@ function openTripAhead(ctx: CoreContext, row: PactRow, occurrences: Occurrences,
   return tripAhead(ctx, row.id, scheduleOf(row.schedule), open.date, today);
 }
 
-/** The service a pact of each evidence kind is judged from; Camera has none. */
+/** The service a pact of each evidence kind is judged from; Camera and Photo have none. */
 export const SERVICE_OF_KIND: Record<EvidenceKind, ConnectionService | null> = {
   camera: null,
+  photo: null,
   oura: "oura",
   anki: "anki",
   apple_health: "apple_health",
@@ -392,7 +393,7 @@ export interface CheckedPact extends CheckedTerms {
 /**
  * The day clock a pact form's times give as far as it has them: an Anki
  * day's with a rollover hour, else a night's with an in-bed-by time, else a
- * Camera day's.
+ * Camera or Photo day's.
  */
 export function formDayClock(times: ClockTimes): DayClock {
   if (times.ankiRollover !== null) return { kind: "anki", rollover: times.ankiRollover, dueBy: times.dueBy };
@@ -473,6 +474,7 @@ export function evidenceSource(
 ): { ok: true; ankiDeckId: string | null; ankiRollover: number | null } | { ok: false; reason: CreatePactRefusal } {
   switch (pact.evidenceKind) {
     case "camera":
+    case "photo":
       return { ok: true, ankiDeckId: null, ankiRollover: null };
     case "oura":
       if (existing === undefined && !hasConnection(ctx, ownerId, "oura")) {
@@ -602,7 +604,7 @@ export function currentTerms(ctx: CoreContext, pact: PactRow): CurrentTerms & Pi
 /** The terms that depend on the pact's evidence kind. */
 export function termsByKind(ctx: CoreContext, pact: PactRow): TermsByKind {
   const schedule = scheduleOf(pact.schedule);
-  if (pact.evidence_kind === "camera") return { evidenceKind: "camera", schedule, dueBy: pact.due_by };
+  if (isPhotoKind(pact.evidence_kind)) return { evidenceKind: pact.evidence_kind, schedule, dueBy: pact.due_by };
   if (schedule.kind !== "fixed-days") throw new Error(`${pact.evidence_kind} pact ${pact.id} isn't on Fixed days`);
   if (isBedtimeKind(pact.evidence_kind)) {
     if (pact.in_bed_by === null) throw new Error(`bedtime pact ${pact.id} has no in-bed-by time`);

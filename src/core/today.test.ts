@@ -67,6 +67,7 @@ describe("Today", () => {
           cards: [
             {
               kind: "evidence",
+              evidenceKind: "camera",
               pactId: gym,
               name: "Gym",
               penaltyCents: 500,
@@ -111,6 +112,7 @@ describe("Today", () => {
         cards: [
           {
             kind: "evidence",
+            evidenceKind: "camera",
             pactId: stretch,
             name: "Stretch",
             penaltyCents: 500,
@@ -131,6 +133,7 @@ describe("Today", () => {
         cards: [
           {
             kind: "evidence",
+            evidenceKind: "camera",
             pactId: gym,
             name: "Gym",
             penaltyCents: 500,
@@ -142,6 +145,7 @@ describe("Today", () => {
           },
           {
             kind: "evidence",
+            evidenceKind: "camera",
             pactId: stretch,
             name: "Stretch",
             penaltyCents: 500,
@@ -171,6 +175,7 @@ describe("Today", () => {
         cards: [
           {
             kind: "evidence",
+            evidenceKind: "camera",
             pactId: tuesday,
             name: "Tuesday pact",
             penaltyCents: 500,
