@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 import type {
   ChangePactResponse,
@@ -143,6 +143,54 @@ describe("the verdict on the change", () => {
     renderChangePact();
     expect(await screen.findByText("Checking the change…")).toBeTruthy();
     expect(document.querySelector(".termrow.changed")).toBeNull();
+  });
+
+  test("a field left empty keeps the pact's value on its row, and the other edits stay shown", async () => {
+    stubApi({
+      pact: answers({ ok: true, pact: cameraPact() }),
+      friends: answers([]),
+      recipients: answers([]),
+      changePreview: () => new Promise(() => {}),
+    });
+    const { user } = renderChangePact();
+    const rowOf = async (label: string) => (await screen.findByText(label, { selector: "dt" })).closest("div")!;
+
+    await user.click(within(await rowOf("Name")).getByRole("button", { name: "Change" }));
+    const goal = await screen.findByRole("dialog", { name: "Goal" });
+    await user.clear(within(goal).getByRole("textbox", { name: /^Name/ }));
+    await user.type(within(goal).getByRole("textbox", { name: /^Name/ }), "Lift");
+    await user.click(within(goal).getByRole("button", { name: "Done" }));
+    await user.click(within(await rowOf("Penalty")).getByRole("button", { name: "Change" }));
+    const penalty = await screen.findByRole("dialog", { name: "Penalty" });
+    await user.clear(within(penalty).getByRole("textbox", { name: /^Penalty per miss/ }));
+    await user.click(within(penalty).getByRole("button", { name: "Done" }));
+
+    expect(screen.getByText("Enter an amount, like 5 or 2.50.")).toBeTruthy();
+    expect((await rowOf("Name")).querySelector("dd")!.textContent).toBe("GymLift");
+    expect((await rowOf("Penalty")).querySelector("dd")!.textContent).toBe("$5 per miss");
+  });
+
+  test("a One-time pact's deadline cleared keeps its row as it was", async () => {
+    const pact: Json<PactTerms> = {
+      ...cameraPact(),
+      evidenceKind: "camera",
+      dueBy: null,
+      schedule: { kind: "one-time", deadline: "2026-02-10", submitAnytime: false },
+    };
+    stubApi({
+      pact: answers({ ok: true, pact }),
+      friends: answers([]),
+      recipients: answers([]),
+      changePreview: () => new Promise(() => {}),
+    });
+    const { user } = renderChangePact();
+    const row = (await screen.findByText("Deadline", { selector: "dt" })).closest("div")!;
+    const shown = row.querySelector("dd")!.textContent;
+    await user.click(within(row).getByRole("button", { name: "Change" }));
+    const sheet = await screen.findByRole("dialog");
+    fireEvent.change(within(sheet).getByLabelText("Deadline"), { target: { value: "" } });
+
+    expect(row.querySelector("dd")!.textContent).toBe(shown);
   });
 
   test("a check that failed offers Try again, which checks again", async () => {

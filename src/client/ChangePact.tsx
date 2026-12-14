@@ -29,7 +29,7 @@ import {
   termsOfKind,
   type Term,
 } from "./change-terms.tsx";
-import { formatDate, listNames, money, remindersText, termLabel } from "./format.ts";
+import { formatDate, listNames, money, parseCents, remindersText, termLabel } from "./format.ts";
 import { formOf, termsOfForm, type Form } from "./pact-form.ts";
 import {
   ListsFailed,
@@ -192,8 +192,7 @@ function ChangeForm({
   const change = changeOf(form, "", loaded);
   const asked = JSON.stringify([change, tries]);
   useEffect(() => {
-    if ("problem" in change)
-      return setChecked({ asked, verdict: { kind: "refused", text: REFUSAL_TEXT[change.problem] } });
+    if ("problem" in change) return;
     let drop = () => {};
     const timer = window.setTimeout(() => {
       drop = settleUnlessDropped(
@@ -215,7 +214,12 @@ function ChangeForm({
       drop();
     };
   }, [asked]);
-  const verdict: Verdict = checked?.asked === asked ? checked.verdict : { kind: "loading" };
+  const verdict: Verdict =
+    "problem" in change
+      ? { kind: "refused", text: REFUSAL_TEXT[change.problem] }
+      : checked?.asked === asked
+        ? checked.verdict
+        : { kind: "loading" };
 
   const send = () => {
     const sent = changeOf(form, note, loaded);
@@ -224,7 +228,8 @@ function ChangeForm({
 
   // The core's judgement of each changed term, once it has judged these terms.
   const changes = verdict.kind === "loaded" ? verdict.preview.changes : null;
-  const edited = "problem" in change ? null : editedPact(pact, change, form, lists);
+  // Until then, the pact as the form has it, so an edited row can show its new value.
+  const edited = changes === null ? editedPact(pact, form, lists) : null;
   const reviewerNames = pact.reviewers.map((r) => r.name);
 
   const sheet = step !== null && (
@@ -265,13 +270,13 @@ function ChangeForm({
           .map((term) => {
             const judged = changes?.find((c) => c.term === term);
             const before = valueOf(term, pact);
-            // Until the core has judged these terms, an edited row shows its new value, untagged.
-            const after = changes === null && edited !== null ? valueOf(term, edited) : before;
+            const after = edited === null ? before : valueOf(term, edited);
+            const unjudged = after !== before;
             return (
               <div
                 key={term}
                 className={
-                  judged ? `termrow changed ${judged.effect}` : after !== before ? "termrow changed at-once" : "termrow"
+                  judged ? `termrow changed ${judged.effect}` : unjudged ? "termrow changed unjudged" : "termrow"
                 }
               >
                 <dt>{termLabel(term, pact.schedule)}</dt>
@@ -282,7 +287,7 @@ function ChangeForm({
                       {changeValue(judged, "after")}
                       <span className={`tagline t-${judged.effect}`}>{effectText(judged)}</span>
                     </>
-                  ) : after !== before ? (
+                  ) : unjudged ? (
                     <>
                       <s>{before}</s>
                       {after}
@@ -337,12 +342,24 @@ function valueOf(term: Term, pact: Pact): string {
 }
 
 /**
- * The pact with the form's `terms`, so a row can show an edit before the core
- * has judged it. Names come from the form's lists, else the pact's own.
+ * The pact with the form's terms, so a row can show an edit before the core
+ * has judged it. A field left empty keeps the pact's value, and names come
+ * from the form's lists, else the pact's own.
  */
-function editedPact(pact: Pact, terms: PactChange, form: Form, lists: PactFormLists): Pact {
+function editedPact(pact: Pact, form: Form, lists: PactFormLists): Pact {
+  const was = formOf(pact);
+  const terms = termsOfForm({
+    ...form,
+    penalty: parseCents(form.penalty) === null ? was.penalty : form.penalty,
+    recipientId: form.recipientId ?? was.recipientId,
+    inBedBy: form.inBedBy || was.inBedBy,
+    deadline: form.deadline || was.deadline,
+    ...(form.dueByOn && form.dueBy === "" && { dueByOn: was.dueByOn, dueBy: was.dueBy }),
+    reminders: form.reminders.every((r) => /\d\d:\d\d$/.test(r)) ? form.reminders : was.reminders,
+  });
+  if ("problem" in terms) return pact;
   const people = [...pact.reviewers, ...(lists.friends ?? [])];
-  // The kind of schedule can't change, so a bedtime or Anki pact's stays Fixed days.
+  // Always Fixed days for a bedtime or Anki pact, whose kind of schedule is fixed.
   const days = terms.schedule.kind === "fixed-days" ? terms.schedule : null;
   const byKind: Pact = isBedtimePact(pact)
     ? { ...pact, inBedBy: terms.inBedBy ?? pact.inBedBy, schedule: days ?? pact.schedule }
@@ -352,9 +369,9 @@ function editedPact(pact: Pact, terms: PactChange, form: Form, lists: PactFormLi
           dueBy: terms.dueBy ?? null,
           schedule: days ?? pact.schedule,
           anki:
-            form.ankiDeckId === pact.anki.deckId
+            terms.ankiDeckId === undefined || terms.ankiDeckId === pact.anki.deckId
               ? pact.anki
-              : { ...pact.anki, deckId: form.ankiDeckId ?? pact.anki.deckId, deckName: form.ankiDeckName },
+              : { ...pact.anki, deckId: terms.ankiDeckId, deckName: form.ankiDeckName },
         }
       : { ...pact, dueBy: terms.dueBy ?? null, schedule: terms.schedule };
   return {
@@ -365,6 +382,7 @@ function editedPact(pact: Pact, terms: PactChange, form: Form, lists: PactFormLi
     endDate: terms.endDate ?? null,
     penaltyCents: terms.penaltyCents,
     recipient: lists.recipients?.find((r) => r.id === terms.recipientId) ?? pact.recipient,
+    // Sorted by name, as a pact's are.
     reviewers: terms.reviewerIds
       .map((id) => people.find((person) => person.id === id) ?? { id, name: "…" })
       .sort((a, b) => a.name.localeCompare(b.name, "en-US")),
@@ -387,9 +405,8 @@ function buttonText(verdict: Verdict): string {
   }
 }
 
-/** The core's verdict on the whole change, in words. */
 /**
- * `open` names the occurrence open now, which keeps its terms: "Today", or
+ * The core's verdict on the whole change, in words. `open` names the occurrence open now, which keeps its terms: "Today", or
  * "This week". A `oneTime` pact's one occurrence takes the change at once.
  */
 function VerdictBox({

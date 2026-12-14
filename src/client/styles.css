@@ -1430,7 +1430,8 @@ a.btn.primary {
 .termrow.changed.stricter {
   background: var(--ok-bg);
 }
-.termrow.changed.at-once {
+.termrow.changed.at-once,
+.termrow.changed.unjudged {
   background: var(--sunk);
 }
 .termrow s,
