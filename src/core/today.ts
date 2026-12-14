@@ -322,7 +322,7 @@ function ankiToday(
 }
 
 /**
- * A photo pact on Today: its occurrence open now under To do while it
+ * A Camera or Photo pact on Today: its occurrence open now under To do while it
  * still needs evidence, or an Every 2 weeks or Once a month period under
  * Later until its reminder window; Coming up before its first occurrence opens.
  */
@@ -453,7 +453,7 @@ const WINDOW_OPENS = excuseWindowOpensSql("occurrence.pact_id", "occurrence.date
  * withdrawal), latest first, but not accepted misses, nor those Missed
  * through a rejection or on a rejected excuse while its alert stands, nor
  * those on an excuse or vacation waiting for approval. Today's day of a
- * photo pact with a due-by time is Closed.
+ * Camera or Photo pact with a due-by time is Closed.
  */
 function recentlyMissed(ctx: CoreContext, ownerId: AccountId, timezone: string, now: Date): TodayMissedCard[] {
   const today = localDateOf(now, timezone);

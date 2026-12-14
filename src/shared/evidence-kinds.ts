@@ -20,7 +20,7 @@ export function isBedtimePact<T extends { evidenceKind: EvidenceKind }>(
 }
 
 /**
- * Whether pacts of `kind` are photo pacts, Camera or Photo: the owner submits
+ * Whether pacts of `kind` are Camera or Photo pacts: the owner submits
  * a photo for a reviewer to check, on any schedule. The two follow the same
  * rules; only how the Today row picks the photo differs.
  */

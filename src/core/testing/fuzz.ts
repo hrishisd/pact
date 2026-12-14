@@ -175,6 +175,18 @@ function pick<T>(list: readonly T[], n: number): T | undefined {
   return list.length === 0 ? undefined : list[n % list.length];
 }
 
+/**
+ * A new pact's evidence kind for `roll`, from 0 to 19: Camera or Photo (one
+ * in four of those Photo), or with `automatic` on, now and then Oura Ring,
+ * Apple Health or Anki.
+ */
+function kindOfRoll(roll: number, automatic: boolean): NewPact["evidenceKind"] {
+  if (!automatic || roll < 16) return roll % 4 === 3 ? "photo" : "camera";
+  if (roll === 16) return "oura";
+  if (roll === 17) return "apple_health";
+  return "anki";
+}
+
 function photo(n: number): Photo {
   return { bytes: new Uint8Array([0xff, 0xd8, n % 251]), contentType: "image/jpeg" };
 }
@@ -769,17 +781,7 @@ export class World {
     kind?: NewPact["evidenceKind"],
   ): NewPact | undefined {
     const roll = a % 20;
-    const evidenceKind =
-      kind ??
-      (!this.setup.automatic || roll < 16
-        ? roll % 4 === 3
-          ? "photo"
-          : "camera"
-        : roll === 16
-          ? "oura"
-          : roll === 17
-            ? "apple_health"
-            : "anki");
+    const evidenceKind = kind ?? kindOfRoll(roll, this.setup.automatic);
     const today = this.today(who);
     const recipient = pick(who.recipients(), b);
     if (!recipient) return undefined;

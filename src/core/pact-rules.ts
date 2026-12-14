@@ -208,8 +208,8 @@ export function remindersInTime(
 }
 
 /**
- * The day clock of `pact` with the times `inBedBy` and `dueBy`: a photo
- * pact's days, a bedtime pact's nights, an Anki pact's Anki days. The
+ * The day clock of `pact` with the times `inBedBy` and `dueBy`: a Camera
+ * or Photo pact's days, a bedtime pact's nights, an Anki pact's Anki days. The
  * schema keeps the rollover hour set on Anki pacts, and only on them.
  */
 export function dayClockOf(

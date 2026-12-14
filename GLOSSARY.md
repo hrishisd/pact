@@ -97,7 +97,7 @@ Proof that an occurrence was Satisfied. It's either pulled automatically (e.g. s
 _Avoid_: Proof, submission, check-in
 
 **Evidence kind**:
-How a pact's evidence is gathered. It's the first thing picked when creating a pact and never changes. There are five: **Camera** (the owner takes a photo with the camera and a reviewer checks it), **Photo** (as Camera, but the photo can also come from the photo library or a file), **Oura Ring** (the ring reports when the owner got into bed, so there's nothing to submit or review), **Anki** (the owner finishes a deck each day and Pact checks AnkiWeb, so there's nothing to submit or review) and **Apple Health** (the owner's Pact Health Shortcut sends the sleep their tracker wrote into Apple Health, judged as an Oura Ring night is). Camera and Photo pacts are the **photo pacts**: they follow the same rules, and differ only in where the photo can come from.
+How a pact's evidence is gathered. It's the first thing picked when creating a pact and never changes. There are five: **Camera** (the owner takes a photo with the camera and a reviewer checks it), **Photo** (as Camera, but the photo can also come from the photo library or a file), **Oura Ring** (the ring reports when the owner got into bed, so there's nothing to submit or review), **Anki** (the owner finishes a deck each day and Pact checks AnkiWeb, so there's nothing to submit or review) and **Apple Health** (the owner's Pact Health Shortcut sends the sleep their tracker wrote into Apple Health, judged as an Oura Ring night is). Camera and Photo pacts follow the same rules and differ only in where the photo can come from.
 _Avoid_: Evidence type, data source, source
 
 **Connection**:

@@ -1428,7 +1428,7 @@ function EvidenceForm({
 
 const REFUSAL_TEXT: Record<SubmitEvidenceRefusal, string> = {
   "pact-not-found": "This pact wasn't found.",
-  "no-photos": "Take a photo first.",
+  "no-photos": "Add a photo first.",
   "too-many-photos": `You can send at most ${MAX_EVIDENCE_PHOTOS} photos.`,
   "not-open": "This day has closed. Photos count only until the due time.",
   "evidence-waiting": "Today's photo is already waiting for approval.",

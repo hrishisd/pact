@@ -123,7 +123,7 @@ export const EVIDENCE_KINDS = ["camera", "photo", "oura", "anki", "apple_health"
 export type EvidenceKind = (typeof EVIDENCE_KINDS)[number];
 
 /**
- * The evidence kinds of photo pacts: the owner submits a photo and a reviewer
+ * The evidence kinds of Camera and Photo pacts: the owner submits a photo and a reviewer
  * checks it (`isPhotoKind`). They differ only in where the photo comes from:
  * Camera takes it live, Photo also takes one from the library or a file.
  */
@@ -1219,7 +1219,7 @@ interface TodayPactCard {
 }
 
 /**
- * A photo pact whose occurrence is open today and still takes evidence
+ * A Camera or Photo pact whose occurrence is open today and still takes evidence
  * today. A period (`period` set) shows while today has none and the period's
  * target isn't met or waiting for approval: on Every 2 weeks and Once a
  * month, under To do in its reminder window, else under Later.

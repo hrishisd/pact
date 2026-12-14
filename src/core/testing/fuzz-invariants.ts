@@ -883,7 +883,7 @@ export class Checks {
       if (!Number.isInteger(pact.penaltyCents) || pact.penaltyCents <= 0) broken("has no penalty");
       if (pact.reminders.length > 5) broken("has more than 5 reminders");
       if (!isPhotoKind(pact.evidenceKind) && (pact.schedule.kind !== "fixed-days" || pact.description !== "")) {
-        broken("isn't a photo pact but has a photo pact's terms");
+        broken("isn't a Camera or Photo pact but has their terms");
       }
       if (pact.schedule.kind === "fixed-days" && pact.schedule.days.length === 0) broken("has no days");
       if (pact.schedule.kind === "one-time" && (pact.startDate !== null || pact.endDate !== null)) {

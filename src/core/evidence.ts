@@ -354,7 +354,7 @@ export function evidenceAcceptance(
     ownerId,
   );
   if (!row) return { ok: false, reason: "pact-not-found" };
-  // Only a photo pact takes photos: a bedtime night or an Anki day is judged from its source.
+  // Only a Camera or Photo pact takes photos: a bedtime night or an Anki day is judged from its source.
   if (!isPhotoKind(row.evidence_kind)) return { ok: false, reason: "not-open" };
   if (photoCount === 0) return { ok: false, reason: "no-photos" };
   if (photoCount > MAX_EVIDENCE_PHOTOS) return { ok: false, reason: "too-many-photos" };
