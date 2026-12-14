@@ -31,7 +31,7 @@ import {
 import { formatDate, listNames, money, remindersText, termLabel } from "./format.ts";
 import { formOf, termsOfForm, type Form } from "./pact-form.ts";
 import { ListsFailed, PactFormStep, PROBLEMS, usePactFormLists, type FormStep } from "./pact-form-steps.tsx";
-import { LoadedFound, Sheet, useLoad, useSend } from "./ui.tsx";
+import { LoadedFound, settleUnlessDropped, Sheet, useLoad, useSend } from "./ui.tsx";
 
 type Pact = Json<PactTerms>;
 
@@ -160,7 +160,10 @@ function ChangeForm({
   const [step, setStep] = useState<FormStep | null>(null);
   // As on Create pact: a list that didn't load says so, rather than looking empty.
   const lists = usePactFormLists();
-  const [verdict, setVerdict] = useState<Verdict>({ kind: "loading" });
+  // The last verdict, with the `asked` it answers: one for other terms is never shown as this one's.
+  const [checked, setChecked] = useState<{ asked: string; verdict: Verdict } | null>(null);
+  // Try again counts up, which asks afresh about the same terms.
+  const [tries, setTries] = useState(0);
   const {
     busy: sending,
     error: sendError,
@@ -179,29 +182,32 @@ function ChangeForm({
   const update = (change: Partial<Form>) => setForm((f) => ({ ...f, ...change }));
 
   const change = changeOf(form, "", loaded);
-  const key = JSON.stringify(change);
+  const asked = JSON.stringify([change, tries]);
   useEffect(() => {
-    if ("problem" in change) return setVerdict({ kind: "refused", text: REFUSAL_TEXT[change.problem] });
-    let current = true;
+    if ("problem" in change)
+      return setChecked({ asked, verdict: { kind: "refused", text: REFUSAL_TEXT[change.problem] } });
+    let drop = () => {};
     const timer = window.setTimeout(() => {
-      api.changePreview(pact.id, change).then(
+      drop = settleUnlessDropped(
+        api.changePreview(pact.id, change),
         (result) => {
-          if (!current) return;
           if (!result.ok && result.reason === "terms-changed") onTermsChanged();
-          setVerdict(
-            result.ok
+          setChecked({
+            asked,
+            verdict: result.ok
               ? { kind: "loaded", preview: result.preview }
               : { kind: "refused", text: REFUSAL_TEXT[result.reason] },
-          );
+          });
         },
-        (error: unknown) => current && setVerdict({ kind: "failed", error }),
+        (error) => setChecked({ asked, verdict: { kind: "failed", error } }),
       );
     }, PREVIEW_DELAY_MS);
     return () => {
-      current = false;
       window.clearTimeout(timer);
+      drop();
     };
-  }, [key]);
+  }, [asked]);
+  const verdict: Verdict = checked?.asked === asked ? checked.verdict : { kind: "loading" };
 
   const send = () => {
     const sent = changeOf(form, note, loaded);
@@ -273,6 +279,7 @@ function ChangeForm({
       </dl>
       <VerdictBox
         verdict={verdict}
+        onTryAgain={() => setTries((n) => n + 1)}
         pactName={pact.name}
         open={openOccurrenceText(pact.schedule)}
         oneTime={pact.schedule.kind === "one-time"}
@@ -323,11 +330,13 @@ function buttonText(verdict: Verdict): string {
  */
 function VerdictBox({
   verdict,
+  onTryAgain,
   pactName,
   open,
   oneTime,
 }: {
   verdict: Verdict;
+  onTryAgain: () => void;
   pactName: string;
   open: string;
   oneTime: boolean;
@@ -338,7 +347,10 @@ function VerdictBox({
     case "failed":
       return (
         <div className="verdict nothing">
-          Couldn't check the change. {failureText(verdict.error, "Check your connection.")}
+          <p>Couldn't check the change. {failureText(verdict.error, "Check your connection.")}</p>
+          <button className="btn sm" onClick={onTryAgain}>
+            Try again
+          </button>
         </div>
       );
     case "refused":

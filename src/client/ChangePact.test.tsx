@@ -73,6 +73,59 @@ test("a refused change offers its button again, with why", async () => {
   expect((apply as HTMLButtonElement).disabled).toBe(false);
 });
 
+describe("the verdict on the change", () => {
+  const NOTHING: ChangePreviewResponse = { ok: true, preview: { changes: [], outcome: { kind: "nothing" } } };
+  const LOWER: ChangePreviewResponse = {
+    ok: true,
+    preview: {
+      changes: [{ term: "penalty", effect: "needs-approval", reason: "lower-penalty", before: 500, after: 200 }],
+      outcome: { kind: "needs-approval", reviewerNames: ["Ana"], bundlesStricter: false, appliesNow: [] },
+    },
+  } as ChangePreviewResponse;
+
+  test("after an edit it says Checking the change until the edited terms' own verdict comes, never an earlier one", async () => {
+    let answerLower: (response: ChangePreviewResponse) => void = () => {};
+    const lower = new Promise<ChangePreviewResponse>((resolve) => (answerLower = resolve));
+    stubApi({
+      pact: answers({ ok: true, pact: cameraPact() }),
+      friends: answers([]),
+      recipients: answers([]),
+      changePreview: async (_id, change) => ("penaltyCents" in change && change.penaltyCents === 200 ? lower : NOTHING),
+    });
+    const { user } = renderChangePact();
+    expect(await screen.findByText("Nothing changed yet.", { selector: ".verdict" })).toBeTruthy();
+
+    const row = screen.getByText("Penalty", { selector: "dt" }).closest("div")!;
+    await user.click(within(row).getByRole("button", { name: "Change" }));
+    const sheet = await screen.findByRole("dialog", { name: "Penalty" });
+    const amount = within(sheet).getByRole("textbox", { name: /^Penalty per miss/ });
+    await user.clear(amount);
+    await user.type(amount, "2");
+    await user.click(within(sheet).getByRole("button", { name: "Done" }));
+
+    expect(screen.getByText("Checking the change…")).toBeTruthy();
+    expect(screen.queryByText("Enter an amount, like 5 or 2.50.")).toBeNull();
+    expect(screen.queryByText("Nothing changed yet.", { selector: ".verdict" })).toBeNull();
+    answerLower(LOWER);
+    expect(await screen.findByText("Needs Ana's approval.")).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Send to Ana" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  test("a check that failed offers Try again, which checks again", async () => {
+    const spies = stubApi({
+      pact: answers({ ok: true, pact: cameraPact() }),
+      friends: answers([]),
+      recipients: answers([]),
+      changePreview: answers<ChangePreviewResponse>(onOurSide, APPLIES_NOW),
+    });
+    const { user } = renderChangePact();
+    await user.click(await screen.findByRole("button", { name: "Try again" }));
+
+    expect(await screen.findByText(/Applies now/)).toBeTruthy();
+    expect(spies.changePreview).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe("terms changed since the form opened", () => {
   const changedSince = "This pact changed since you opened this form. Check it and send again.";
   const before = cameraPact();
