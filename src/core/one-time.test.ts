@@ -364,15 +364,20 @@ describe("Today", () => {
     ]);
   });
 
-  test("Submit anytime on: To do from creation, below things due today", async () => {
+  test("Submit anytime on: Could do from creation, To do on its deadline's date", async () => {
     const s = scenario();
     const { owner, createPact } = await ownerWithReviewers(s);
     const taxes = await createPact("Taxes", oneTime(s.date("Thu"), true));
     // Named to come after Taxes, so only the sort by due time puts it first.
     const walk = await createPact("Walk", MON_WED_FRI);
 
-    expect(cards(owner, "to-do").map((card) => ("pactId" in card ? card.pactId : null))).toEqual([walk, taxes]);
-    expect(cards(owner, "to-do")[1]).toMatchObject({ occurrenceDate: s.date("Thu"), dueAt: s.at("Fri 00:00") });
+    expect(cards(owner, "to-do").map((card) => ("pactId" in card ? card.pactId : null))).toEqual([walk]);
+    expect(cards(owner, "could-do")).toEqual([
+      expect.objectContaining({ pactId: taxes, occurrenceDate: s.date("Thu"), dueAt: s.at("Fri 00:00") }),
+    ]);
+    s.setClockTo("Thu 10:00");
+    expect(cards(owner, "to-do")).toEqual([expect.objectContaining({ pactId: taxes })]);
+    expect(cards(owner, "could-do")).toEqual([]);
   });
 });
 

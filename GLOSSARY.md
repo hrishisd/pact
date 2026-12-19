@@ -31,10 +31,10 @@ The span of days that is one occurrence on Weekly count, Every 2 weeks or Once a
 _Avoid_: Cycle
 
 **Reminder window**:
-The days of an Every 2 weeks or Once a month period on which Today shows it under To do and its reminders go off: its last 7 days, or from 7 days before a trip ahead to the period's end. Reminders skip the trip's own days. Before it, Today shows the period in a quiet section of its own.
+The days of an Every 2 weeks or Once a month period on which its reminders go off: its last 7 days, or from 7 days before a trip ahead to the period's end. Reminders skip the trip's own days.
 
 **Spare days**:
-How many days a period can still go without evidence and reach its target: the days left for evidence, today included (up to the day before a trip ahead), less the days still needed. At 0 the period is a must today on Today.
+How many days a period can still go without evidence and reach its target: the days left for evidence, today included (up to the day before a trip ahead), less the days still needed. At 0 or below, Today shows the period under Must do today.
 _Avoid_: Slack
 
 **Trip ahead**:

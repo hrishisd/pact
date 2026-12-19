@@ -38,6 +38,12 @@ const TODAY: TodayResponse = {
           deckMissing: false,
           lastCheck: null,
         },
+      ],
+    },
+    {
+      // Due Wednesday: it can be paid today.
+      kind: "could-do",
+      cards: [
         {
           kind: "bill",
           recipientId: "sam",
@@ -686,15 +692,15 @@ describe("Today's headings", () => {
       occurrenceDate: "2026-01-05",
       dueAt: "2026-01-12T05:00:00Z",
       dueBy: null,
-      period: { scheduleKind: "weekly-count", sessions: 1, waiting: 0, target: 3 },
-      spareDays: 5,
+      period: { scheduleKind: "weekly-count", sessions: 1, waiting: 0, target: 3, daysLeft: 7, spareDays: 5 },
     };
-    const [toDo, missed] = TODAY.sections;
+    const [toDo, couldDo, missed] = TODAY.sections;
     stubApi({
       today: answers({
         ...TODAY,
         sections: [
-          { kind: "to-do", cards: [...(toDo as Extract<typeof toDo, { kind: "to-do" }>).cards, piano] },
+          toDo!,
+          { kind: "could-do", cards: [...(couldDo as Extract<typeof couldDo, { kind: "could-do" }>).cards, piano] },
           missed!,
           {
             kind: "automatic",
@@ -723,9 +729,8 @@ describe("Today's headings", () => {
     expect(pianoRow.textContent).toContain("1 of 3 · 5 spare days");
   });
 
-  test("a week with no spare days is a must today, and its line says which days it needs", async () => {
-    vi.setSystemTime(new Date("2026-01-10T15:00:00Z"));
-    const week = (pactId: string, name: string, spareDays: number): Json<TodayToDoCard> => ({
+  test("a week with no spare days says which days it needs, and how short it falls at best", async () => {
+    const week = (pactId: string, name: string, daysLeft: number, spareDays: number): Json<TodayToDoCard> => ({
       kind: "evidence",
       evidenceKind: "camera",
       pactId,
@@ -736,21 +741,25 @@ describe("Today's headings", () => {
       occurrenceDate: "2026-01-05",
       dueAt: "2026-01-12T05:00:00Z",
       dueBy: null,
-      period: { scheduleKind: "weekly-count", sessions: 1, waiting: 0, target: 3 },
-      spareDays,
+      period: { scheduleKind: "weekly-count", sessions: 1, waiting: 0, target: 3, daysLeft, spareDays },
     });
     stubApi({
       today: answers({
         ...TODAY,
-        date: "2026-01-10",
-        sections: [{ kind: "to-do", cards: [week("gym", "Gym", 0), week("piano", "Piano", 1)] }],
+        sections: [
+          {
+            kind: "to-do",
+            cards: [week("gym", "Gym", 2, 0), week("run", "Run", 3, 0), week("swim", "Swim", 1, -1)],
+          },
+        ],
       }),
     });
     renderToday();
-    expect(await underHeading("Must do today")).toEqual({ names: ["Gym"], total: "$10" });
-    expect(await underHeading("Could do today")).toEqual({ names: ["Piano"], total: "$10" });
-    const gym = await card("Gym");
-    expect(gym.querySelector(".meta.due")!.textContent).toBe("1 of 3 · today and tomorrow");
+    expect(await underHeading("Must do today")).toEqual({ names: ["Gym", "Run", "Swim"], total: "$30" });
+    const line = async (name: string) => (await card(name)).querySelector(".meta.due")!.textContent;
+    expect(await line("Gym")).toBe("1 of 3 · today and tomorrow");
+    expect(await line("Run")).toBe("1 of 3 · all 3 days left");
+    expect(await line("Swim")).toBe("1 of 3 · 1 short at best · today");
   });
 
   test("a One-time pact due on a later day can be done today", async () => {
@@ -767,7 +776,7 @@ describe("Today's headings", () => {
       dueAt: "2026-01-21T05:00:00Z",
       dueBy: null,
     };
-    stubApi({ today: answers({ ...TODAY, sections: [{ kind: "to-do", cards: [visa] }] }) });
+    stubApi({ today: answers({ ...TODAY, sections: [{ kind: "could-do", cards: [visa] }] }) });
     renderToday();
     expect(await underHeading("Could do today")).toEqual({ names: ["Visa"], total: "$50" });
     expect((await card("Visa")).textContent).toContain("By Tue Jan 20 midnight");
@@ -817,14 +826,13 @@ describe("a Once a month or Every 2 weeks pact on Today", () => {
     occurrenceDate: "2026-01-01",
     dueAt: "2026-02-01T05:00:00Z",
     dueBy: null,
-    period: { scheduleKind: "once-a-month", sessions: 0, waiting: 0, target: 1 },
-    spareDays: 26,
+    period: { scheduleKind: "once-a-month", sessions: 0, waiting: 0, target: 1, daysLeft: 27, spareDays: 26 },
     ...over,
   });
   const today = (...sections: TodayResponse["sections"]): TodayResponse => ({ ...TODAY, sections });
 
   test("before its last 7 days, it's under Could do today with its spare days, with Take photo", async () => {
-    stubApi({ today: answers(today({ kind: "later", cards: [periodCard()] })) });
+    stubApi({ today: answers(today({ kind: "could-do", cards: [periodCard()] })) });
     renderToday();
     const section = await screen.findByRole("region", { name: "Could do today" });
     const later = within(section).getByRole("heading", { name: "Call Grandma" }).closest("article")!;
@@ -835,7 +843,7 @@ describe("a Once a month or Every 2 weeks pact on Today", () => {
 
   test("a Camera pact's photo comes from the camera only; a Photo pact's also from the library or a file", async () => {
     const read = periodCard({ pactId: "read", name: "Read", evidenceKind: "photo" });
-    stubApi({ today: answers(today({ kind: "later", cards: [periodCard(), read] })) });
+    stubApi({ today: answers(today({ kind: "could-do", cards: [periodCard(), read] })) });
     renderToday();
     const camera = (await screen.findByRole("heading", { name: "Call Grandma" })).closest("article")!;
     const photo = screen.getByRole("heading", { name: "Read" }).closest("article")!;
@@ -848,7 +856,14 @@ describe("a Once a month or Every 2 weeks pact on Today", () => {
 
   test("before its last 7 days, with a trip ahead, its spare days run to the day before the trip", async () => {
     const tripAhead = { period: "2026-01-01", firstDay: "2026-01-28", lastDay: "2026-02-05", doItBy: "2026-01-27" };
-    stubApi({ today: answers(today({ kind: "later", cards: [periodCard({ tripAhead, spareDays: 22 })] })) });
+    stubApi({
+      today: answers(
+        today({
+          kind: "could-do",
+          cards: [periodCard({ tripAhead, period: { ...periodCard().period!, daysLeft: 23, spareDays: 22 } })],
+        }),
+      ),
+    });
     renderToday();
     const later = (await screen.findByRole("heading", { name: "Call Grandma" })).closest("article")!;
     expect(later.textContent).toContain("0 of 1 · 22 spare days before your trip");
@@ -857,7 +872,7 @@ describe("a Once a month or Every 2 weeks pact on Today", () => {
   test("a small card still in its edit window shows how long is left to edit", async () => {
     vi.setSystemTime(new Date("2026-01-06T15:00:00Z"));
     const card = periodCard({ editWindowClosesAt: "2026-01-06T15:10:00Z" });
-    stubApi({ today: answers(today({ kind: "later", cards: [card] })) });
+    stubApi({ today: answers(today({ kind: "could-do", cards: [card] })) });
     renderToday();
     const later = (await screen.findByRole("heading", { name: "Call Grandma" })).closest("article")!;
     expect(later.className).toContain("fresh");
@@ -893,7 +908,13 @@ describe("a Once a month or Every 2 weeks pact on Today", () => {
   test("on its last day, it's a must today", async () => {
     vi.setSystemTime(new Date("2026-01-31T15:00:00Z"));
     stubApi({
-      today: answers({ ...today({ kind: "to-do", cards: [periodCard({ spareDays: 0 })] }), date: "2026-01-31" }),
+      today: answers({
+        ...today({
+          kind: "to-do",
+          cards: [periodCard({ period: { ...periodCard().period!, daysLeft: 1, spareDays: 0 } })],
+        }),
+        date: "2026-01-31",
+      }),
     });
     renderToday();
     const todo = within(await screen.findByRole("region", { name: "Must do today" })).getByRole("article");
@@ -906,7 +927,10 @@ describe("a Once a month or Every 2 weeks pact on Today", () => {
     const tripAhead = { period: "2026-01-01", firstDay: "2026-01-28", lastDay: "2026-02-05", doItBy: "2026-01-27" };
     stubApi({
       today: answers({
-        ...today({ kind: "to-do", cards: [periodCard({ tripAhead, spareDays: 0 })] }),
+        ...today({
+          kind: "to-do",
+          cards: [periodCard({ tripAhead, period: { ...periodCard().period!, daysLeft: 1, spareDays: 0 } })],
+        }),
         date: "2026-01-27",
       }),
     });

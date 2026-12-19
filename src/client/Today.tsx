@@ -36,6 +36,7 @@ import {
   type TodayComingUpCard,
   type TodayMissedCard,
   type TodayNoSleepDataCard,
+  type TodayPeriod,
   type TodaySection,
   type TodayToDoCard,
   type TodayWaitingItem,
@@ -44,7 +45,6 @@ import {
   type PeriodProgress,
   type PhotoKind,
 } from "../shared/types.ts";
-import { dayCount } from "../shared/calendar.ts";
 import { AnkiConnectionAlert, AnkiDeckMissing } from "./anki.tsx";
 import { AppleHealthConnectionAlert, useReloadOnReturn } from "./apple-health.tsx";
 import { BEDTIME_TEXT, inBedText } from "./bedtime-text.ts";
@@ -52,8 +52,6 @@ import { api, failureText, uploadFailureText } from "./api.ts";
 import {
   ankiMissText,
   clockText,
-  dateIn,
-  dueDayOf,
   dateSpan,
   dateUnlessToday,
   excusableText,
@@ -194,7 +192,7 @@ export function Today({
             {today.vacations?.map((vacation) => (
               <VacationBanner key={vacation.id} vacation={vacation} />
             ))}
-            {headings(today.sections, today.date, timezone).map((heading) => (
+            {headings(today.sections).map((heading) => (
               <HeadingSection key={heading.title} heading={heading}>
                 {heading.items.map((item) => (
                   <Item
@@ -349,14 +347,13 @@ interface Heading {
 
 /**
  * The core's sections under Today's headings, empty ones left out. Needs
- * action: No sleep data nights, then Missed days. Must do today: what is due
- * today, tonight's bedtime, and periods with no spare days. Could do today:
- * every other To do and later card. Each soonest due first. Then Coming up.
+ * action: No sleep data nights, then Missed days. Must do today: To do and
+ * tonight's bedtime, soonest first. Could do today: Could do. Then Coming up.
  */
-function headings(sections: Json<TodaySection>[], date: LocalDate, timezone: string): Heading[] {
+function headings(sections: Json<TodaySection>[]): Heading[] {
   const needsAction: TodayItem[] = [];
   const mustDo: Extract<TodayItem, { kind: "to-do" | "automatic" }>[] = [];
-  const couldDo: Extract<TodayItem, { kind: "to-do" }>[] = [];
+  const couldDo: TodayItem[] = [];
   const comingUp: TodayItem[] = [];
   for (const section of sections) {
     switch (section.kind) {
@@ -377,23 +374,21 @@ function headings(sections: Json<TodaySection>[], date: LocalDate, timezone: str
         needsAction.push(...section.cards.map((card) => ({ kind: section.kind, card })));
         break;
       case "to-do":
-      case "later":
-        for (const card of section.cards) {
-          (mustDoToday(card) ? mustDo : couldDo).push({ kind: "to-do", card });
-        }
+        mustDo.push(...section.cards.map((card) => ({ kind: section.kind, card })));
         break;
       case "automatic":
         mustDo.push(...section.cards.map((card) => ({ kind: section.kind, card })));
+        break;
+      case "could-do":
+        couldDo.push(...section.cards.map((card) => ({ kind: "to-do" as const, card })));
         break;
       case "coming-up":
         comingUp.push(...section.cards.map((card) => ({ kind: section.kind, card })));
         break;
     }
   }
-  const soonestFirst = (a: { card: { dueAt: string } }, b: { card: { dueAt: string } }) =>
-    Date.parse(a.card.dueAt) - Date.parse(b.card.dueAt);
-  mustDo.sort(soonestFirst);
-  couldDo.sort(soonestFirst);
+  // The sort is stable, and each section comes soonest first.
+  mustDo.sort((a, b) => Date.parse(a.card.dueAt) - Date.parse(b.card.dueAt));
   const all: Heading[] = [
     { title: "Needs action", items: needsAction, total: false, hot: true },
     { title: "Must do today", items: mustDo, total: true },
@@ -401,16 +396,6 @@ function headings(sections: Json<TodaySection>[], date: LocalDate, timezone: str
     { title: "Coming up", items: comingUp, total: false },
   ];
   return all.filter((heading) => heading.items.length > 0);
-
-  /**
-   * A period is a must with no spare days; anything else when it's due by
-   * today: an Anki day, a day's photo (a One-time one on its deadline's date), a bill.
-   */
-  function mustDoToday(card: Json<TodayToDoCard | TodayAnkiCard | TodayBillCard>): boolean {
-    if (card.kind === "evidence" && card.spareDays !== undefined) return card.spareDays <= 0;
-    const day = card.kind === "bill" ? dueDayOf(card.dueAt, timezone) : card.occurrenceDate;
-    return day <= date;
-  }
 }
 
 /** What a row's left column says: what a miss would cost now, or a bill's amount. */
@@ -598,7 +583,7 @@ function EvidenceRow({
       now={now}
       line={
         period ? (
-          <PeriodLine card={card} period={period} timezone={timezone} now={now} />
+          <PeriodLine card={card} period={period} />
         ) : (
           <div className="meta due">
             {/* A One-time pact with Submit anytime is due on its deadline's date. */}
@@ -632,30 +617,25 @@ function PeriodDots({ period: { sessions, waiting, target } }: { period: Json<Pe
 }
 
 /**
- * A period's line: "1 of 3", then with no spare days the days it needs, in
- * orange, else its spare days. With a trip ahead, the trip. With a due-by
- * time, when today's photo is.
+ * A period's line: "1 of 3", then its spare days, or with none, in orange,
+ * the days it needs, and how short it falls at best when it can't reach its
+ * target. With a trip ahead, the trip. With a due-by time, when today's photo is.
  */
 function PeriodLine({
   card,
-  period: { sessions, target },
-  timezone,
-  now,
+  period: { sessions, target, daysLeft, spareDays },
 }: {
   card: Json<TodayToDoCard>;
-  period: Json<PeriodProgress>;
-  timezone: string;
-  now: number;
+  period: Json<TodayPeriod>;
 }) {
   const trip = card.tripAhead;
-  const spare = card.spareDays ?? 0;
   return (
     <>
-      <div className={spare > 0 ? "meta" : "meta due"}>
+      <div className={spareDays > 0 ? "meta" : "meta due"}>
         {sessions} of {target} ·{" "}
-        {spare > 0
-          ? `${plural(spare, "spare day", "spare days")}${trip ? " before your trip" : ""}`
-          : everyDayText(trip?.doItBy ?? dueDayOf(card.dueAt, timezone), now, timezone)}
+        {spareDays > 0
+          ? `${plural(spareDays, "spare day", "spare days")}${trip ? " before your trip" : ""}`
+          : `${spareDays < 0 ? `${-spareDays} short at best · ` : ""}${everyDayText(daysLeft)}`}
         {card.dueBy !== null && ` · today's photo by ${clockText(card.dueBy)}`}
       </div>
       {trip && <div className="meta">You're away {datesText(trip.firstDay, trip.lastDay)}</div>}
@@ -663,11 +643,10 @@ function PeriodLine({
   );
 }
 
-/** Each day from today to `last`: "today", "today and tomorrow", or "every day through Sun Dec 20". */
-function everyDayText(last: LocalDate, now: number, timezone: string): string {
-  const days = dayCount(dateIn(now, timezone), last);
+/** Every one of the `days` left, today first: "today", "today and tomorrow", or "all 3 days left". */
+function everyDayText(days: number): string {
   if (days <= 1) return "today";
-  return days === 2 ? "today and tomorrow" : `every day through ${formatDate(last)}`;
+  return days === 2 ? "today and tomorrow" : `all ${days} days left`;
 }
 
 /** Pact checks this one by itself: an Anki deck or a night's sleep. */
