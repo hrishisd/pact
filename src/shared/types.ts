@@ -1221,12 +1221,6 @@ interface TodayPactCard {
   penaltyCents: number;
 }
 
-/**
- * A Camera or Photo pact whose occurrence is open today and still takes evidence
- * today. A period (`period` set) shows while today has none and the period's
- * target isn't met or waiting for approval: under To do with no spare
- * days, else under Could do.
- */
 /** A period on Today: its progress, and the days it has to reach its target. */
 export interface TodayPeriod extends PeriodProgress {
   /** The days left for evidence: today, up to its last day, or a trip ahead's do-it-by day. */
@@ -1239,6 +1233,12 @@ export interface TodayPeriod extends PeriodProgress {
   spareDays: number;
 }
 
+/**
+ * A Camera or Photo pact whose occurrence is open today and still takes evidence
+ * today. A period (`period` set) shows while today has none and the period's
+ * target isn't met or waiting for approval: under To do with no spare
+ * days, else under Could do.
+ */
 export interface TodayToDoCard extends TodayPactCard {
   kind: "evidence";
   /** Camera takes the photo live; Photo also takes one from the library or a file. */
