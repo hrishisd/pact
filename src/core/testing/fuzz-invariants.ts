@@ -848,7 +848,7 @@ export class Checks {
   #todayShowsBills({ who, today, ledgers }: Seen): void {
     const alerts = today.alerts.flatMap((alert) => (alert.kind === "bill-overdue" ? [alert] : []));
     const cards = today.sections
-      .flatMap((section) => (section.kind === "to-do" ? section.cards : []))
+      .flatMap((section) => (section.kind === "to-do" || section.kind === "could-do" ? section.cards : []))
       .flatMap((card) => ("kind" in card && card.kind === "bill" ? [card] : []));
     const expectedAlerts = ledgers
       .filter(({ summary }) => summary.overdueCents > 0)

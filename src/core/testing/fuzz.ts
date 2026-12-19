@@ -496,7 +496,7 @@ export class World {
       case "submit": {
         const toDo = who
           .today()
-          .sections.flatMap((section) => (section.kind === "to-do" ? section.cards : []))
+          .sections.flatMap((section) => (section.kind === "to-do" || section.kind === "could-do" ? section.cards : []))
           .flatMap((card) => ("pactId" in card ? [card.pactId] : []));
         // Mostly a pact Today says to do; sometimes any pact, or an Ended recurring one, which are mostly refused.
         const all = who.pacts().map((p) => p.id);

@@ -266,15 +266,17 @@ describe("Wednesday bills", () => {
 });
 
 describe("Today and the bill", () => {
-  test("no money on Today before a bill exists; then a To do card to pay it", async () => {
+  test("no money on Today before a bill exists; then a card to pay it, a must on its due day", async () => {
     const s = scenario();
     const { owner, sam } = await fifteenOwed(s);
     await s.advanceTo("Wed+1 17:00");
-    const cardsOf = () => owner.today().sections.flatMap((section) => (section.kind === "to-do" ? section.cards : []));
-    expect(cardsOf().filter((card) => card.kind === "bill")).toEqual([]);
+    const cardsOf = (kind: "to-do" | "could-do") =>
+      owner.today().sections.flatMap((section) => (section.kind === kind ? section.cards : []));
+    expect([...cardsOf("to-do"), ...cardsOf("could-do")].filter((card) => card.kind === "bill")).toEqual([]);
 
     await s.advanceTo("Wed+1 18:00");
-    expect(cardsOf().filter((card) => card.kind === "bill")).toEqual([
+    expect(cardsOf("to-do").filter((card) => card.kind === "bill")).toEqual([]);
+    expect(cardsOf("could-do").filter((card) => card.kind === "bill")).toEqual([
       {
         kind: "bill",
         recipientId: sam.id,
@@ -549,7 +551,9 @@ describe("Overdue", () => {
     await s.advanceTo("Wed+2 18:00");
 
     const today = owner.today();
-    const cards = today.sections.flatMap((section) => (section.kind === "to-do" ? section.cards : []));
+    const cards = today.sections.flatMap((section) =>
+      section.kind === "to-do" || section.kind === "could-do" ? section.cards : [],
+    );
     expect(cards.flatMap((card) => (card.kind === "bill" ? [card.recipientName] : []))).toEqual(["alice", "Bob"]);
     expect(today.alerts).toEqual([
       expect.objectContaining({ kind: "bill-overdue", recipientName: "alice", reviewerNames: ["alice", "Bob"] }),

@@ -1719,9 +1719,9 @@ describe("Today during an approved vacation", () => {
     const shown = pactsOnToday(owner);
     expect(shown).not.toContain(gym);
     expect(shown).not.toContain(bed);
-    expect(cards(owner, "to-do").map((card) => ("pactId" in card ? card.pactId : null))).toEqual(
-      expect.arrayContaining([piano, read]),
-    );
+    expect(
+      [...cards(owner, "to-do"), ...cards(owner, "could-do")].map((card) => ("pactId" in card ? card.pactId : null)),
+    ).toEqual(expect.arrayContaining([piano, read]));
   });
 
   test("a vacation over every pact says so", async () => {

@@ -1,5 +1,5 @@
 // A period's reminder window, and the trip ahead that moves it: when an Every
-// 2 weeks or Once a month period goes from quiet to the owner's to do.
+// 2 weeks or Once a month period's reminders start, and the day to do it by.
 
 import { addDays } from "../shared/calendar.ts";
 import { isOncePerPeriod, lastDayOf, type PeriodSchedule } from "../shared/schedules.ts";
@@ -75,8 +75,7 @@ export function tripAheadOf(
 /**
  * The reminder window of the pact's period dated `period` on `schedule`: the
  * days from `first` to the period's last day, but for those of its trip
- * (`away`), that its reminders go off on. From `first` on, Today shows it
- * under To do. Every day of a Weekly count week; on Every 2 weeks and Once a
+ * (`away`), that its reminders go off on. Every day of a Weekly count week; on Every 2 weeks and Once a
  * month, from 7 days before the period's trip, else the period's last 7 days.
  */
 export function reminderWindow(

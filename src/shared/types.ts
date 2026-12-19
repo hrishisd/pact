@@ -1194,13 +1194,16 @@ export type TodayAlert =
 export type TodaySection =
   /** Bedtime nights past their in-bed-by time whose sleep hasn't arrived yet, soonest cutoff first. */
   | { kind: "no-sleep-data"; cards: TodayNoSleepDataCard[] }
-  /** Pacts whose occurrence is open today, and bills to pay, soonest due first. */
+  /**
+   * What must be done today, soonest due first: Anki days, Camera and Photo
+   * days due today, periods with no spare days, and bills due today.
+   */
   | { kind: "to-do"; cards: (TodayToDoCard | TodayAnkiCard | TodayBillCard)[] }
   /**
-   * Every 2 weeks and Once a month periods open now that still need evidence
-   * today but whose reminder window hasn't come, soonest due first.
+   * What can be done today but needn't be, soonest due first: periods with
+   * spare days, One-time pacts open before their deadline's date, and bills due later.
    */
-  | { kind: "later"; cards: TodayToDoCard[] }
+  | { kind: "could-do"; cards: (TodayToDoCard | TodayBillCard)[] }
   /**
    * Occurrences judged Missed in the last 48 hours, latest first, except
    * those Missed through a rejection (alerts) and accepted misses.
@@ -1218,11 +1221,23 @@ interface TodayPactCard {
   penaltyCents: number;
 }
 
+/** A period on Today: its progress, and the days it has to reach its target. */
+export interface TodayPeriod extends PeriodProgress {
+  /** The days left for evidence: today, up to its last day, or a trip ahead's do-it-by day. */
+  daysLeft: number;
+  /**
+   * Its spare days: `daysLeft` less the days its target still needs, waiting
+   * evidence counted. At 0 it needs evidence every day left; below 0 it
+   * can't reach its target.
+   */
+  spareDays: number;
+}
+
 /**
  * A Camera or Photo pact whose occurrence is open today and still takes evidence
  * today. A period (`period` set) shows while today has none and the period's
- * target isn't met or waiting for approval: on Every 2 weeks and Once a
- * month, under To do in its reminder window, else under Later.
+ * target isn't met or waiting for approval: under To do with no spare
+ * days, else under Could do.
  */
 export interface TodayToDoCard extends TodayPactCard {
   kind: "evidence";
@@ -1244,8 +1259,8 @@ export interface TodayToDoCard extends TodayPactCard {
   dueAt: Date;
   /** Its due-by time, or null when it's due at midnight. On a period schedule it limits each day's evidence. */
   dueBy: ClockTime | null;
-  /** Period schedules only: the period so far. */
-  period?: PeriodProgress;
+  /** Period schedules only: the period so far, and how many days it has left. */
+  period?: TodayPeriod;
   /** Every 2 weeks and Once a month only: the trip ahead of the period, if any. */
   tripAhead?: TripAhead;
 }

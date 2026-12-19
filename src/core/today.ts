@@ -1,9 +1,9 @@
 // Today: the owner's alerts, the sections each Active pact's card goes in,
 // Waiting for approval, and yesterday.
 
-import { addDays } from "../shared/calendar.ts";
+import { addDays, dayCount } from "../shared/calendar.ts";
 import { isBedtimeKind } from "../shared/evidence-kinds.ts";
-import { isPeriodSchedule } from "../shared/schedules.ts";
+import { isPeriodSchedule, lastDayOf } from "../shared/schedules.ts";
 import type {
   AccountId,
   BedtimeKind,
@@ -51,7 +51,7 @@ import {
   termsOn,
 } from "./rows.ts";
 import { thread } from "./requests.ts";
-import { reminderWindow, tripAhead } from "./trips.ts";
+import { tripAhead } from "./trips.ts";
 import { missedPenaltyCents } from "./verdict.ts";
 import { waitingFor } from "./waiting.ts";
 
@@ -153,12 +153,13 @@ function todayAlerts(ctx: CoreContext, ownerId: AccountId, now: Date, billAlerts
 
 /**
  * Today's sections. No sleep data: bedtime nights past their deadline whose
- * sleep hasn't arrived. To do: pacts with an occurrence open now that still
- * needs evidence, and `billCards`. Later: Every 2 weeks and Once a month
- * periods that still need evidence before their reminder window. Missed: other occurrences judged Missed
+ * sleep hasn't arrived. To do: what must be done today: Anki days, Camera and
+ * Photo days due today, periods with no spare days, and bills due today.
+ * Could do: everything else open now that still takes evidence today, and
+ * bills due later. Missed: other occurrences judged Missed
  * in the last 48 hours and not accepted. Automatic: bedtime nights open
  * now. Coming up: pacts whose first occurrence hasn't opened yet. A pact on
- * a day it isn't due appears in neither To do nor Coming up. Empty sections
+ * a day it isn't due appears in no section. Empty sections
  * are left out.
  */
 function todaySections(
@@ -169,7 +170,7 @@ function todaySections(
   billCards: TodayBillCard[],
 ): TodaySection[] {
   const toDo: (TodayToDoCard | TodayAnkiCard | TodayBillCard)[] = [];
-  const later: TodayToDoCard[] = [];
+  const couldDo: (TodayToDoCard | TodayBillCard)[] = [];
   const automatic: TodayAutomaticCard[] = [];
   const noSleepData: TodayNoSleepDataCard[] = [];
   const comingUp: TodayComingUpCard[] = [];
@@ -180,8 +181,8 @@ function todaySections(
       case "to-do":
         toDo.push(placed.card);
         break;
-      case "later":
-        later.push(placed.card);
+      case "could-do":
+        couldDo.push(placed.card);
         break;
       case "automatic":
         automatic.push(placed.card);
@@ -195,18 +196,23 @@ function todaySections(
         break;
     }
   }
-  toDo.push(...billCards);
+  // A bill is a must on its due day, and can be paid before.
+  const today = localDateOf(now, timezone);
+  // Its due day is the one its due time ends: a bill due at midnight is due the day before.
+  for (const bill of billCards) {
+    (localDateOf(new Date(bill.dueAt.getTime() - 1), timezone) <= today ? toDo : couldDo).push(bill);
+  }
   // Rows come sorted by name, and the sorts are stable.
   const byDueAt = (a: { dueAt: Date }, b: { dueAt: Date }) => a.dueAt.getTime() - b.dueAt.getTime();
   toDo.sort(byDueAt);
-  later.sort(byDueAt);
+  couldDo.sort(byDueAt);
   automatic.sort(byDueAt);
   noSleepData.sort((a, b) => a.closesAt.getTime() - b.closesAt.getTime());
   comingUp.sort((a, b) => a.opensOn.localeCompare(b.opensOn, "en-US"));
   const sections: TodaySection[] = [];
   if (noSleepData.length > 0) sections.push({ kind: "no-sleep-data", cards: noSleepData });
   if (toDo.length > 0) sections.push({ kind: "to-do", cards: toDo });
-  if (later.length > 0) sections.push({ kind: "later", cards: later });
+  if (couldDo.length > 0) sections.push({ kind: "could-do", cards: couldDo });
   const missed = recentlyMissed(ctx, ownerId, timezone, now);
   if (missed.length > 0) sections.push({ kind: "missed", cards: missed });
   if (automatic.length > 0) sections.push({ kind: "automatic", cards: automatic });
@@ -322,9 +328,10 @@ function ankiToday(
 }
 
 /**
- * A Camera or Photo pact on Today: its occurrence open now under To do while it
- * still needs evidence, or an Every 2 weeks or Once a month period under
- * Later until its reminder window; Coming up before its first occurrence opens.
+ * A Camera or Photo pact on Today: its occurrence open now while it still
+ * needs evidence, under To do when it must be done today (a period with no
+ * spare days, or a day due today) and else under Could do; Coming up before
+ * its first occurrence opens.
  */
 function photoToday(
   ctx: CoreContext,
@@ -352,21 +359,25 @@ function photoToday(
     const period = periodToDo(ctx, pact.id, open, today, dayDueAt(today)!, now);
     if (!period) return null;
     const trip = tripAhead(ctx, pact.id, schedule, open.date, today);
-    const window = reminderWindow(ctx, pact.id, schedule, open.date);
-    const { target, sessions } = period.period;
+    const { target, sessions, waiting } = period.progress;
+    const daysLeft = dayCount(today, trip?.doItBy ?? lastDayOf(schedule, open.date));
+    const spareDays = daysLeft - (target - sessions - waiting);
     const card: TodayToDoCard = {
       kind: "evidence",
       evidenceKind,
       ...pactCard,
       penaltyIfMissedCents: missedPenaltyCents(pactCard.penaltyCents, target, sessions),
       editWindowClosesAt,
-      ...period,
+      ...period.card,
+      period: { ...period.progress, daysLeft, spareDays },
       ...(trip && { tripAhead: trip }),
     };
-    return { section: today < window.first ? "later" : "to-do", card };
+    return { section: spareDays > 0 ? "could-do" : "to-do", card };
   }
+  // A One-time pact with Submit anytime is open before its deadline's date.
+  const dueToday = open.date <= localDateOf(now, timezoneOn(open.date));
   return {
-    section: "to-do",
+    section: dueToday ? "to-do" : "could-do",
     card: {
       kind: "evidence",
       evidenceKind,
@@ -425,12 +436,12 @@ function periodToDo(
   today: LocalDate,
   todayDueAt: Date,
   now: Date,
-): (Pick<TodayToDoCard, "occurrenceDate" | "dueAt" | "dueBy"> & { period: PeriodProgress }) | null {
+): { card: Pick<TodayToDoCard, "occurrenceDate" | "dueAt" | "dueBy">; progress: PeriodProgress } | null {
   if (now.getTime() >= todayDueAt.getTime()) return null;
   if (evidenceDecision(ctx, pactId, today, "day") !== "none") return null;
   const progress = periodProgress(ctx, pactId, period.date);
   const { due_by: dueBy } = termsOn(ctx, pactId, period.date);
-  return { occurrenceDate: period.date, dueAt: period.dueAt, dueBy, period: progress };
+  return { card: { occurrenceDate: period.date, dueAt: period.dueAt, dueBy }, progress };
 }
 
 /**
@@ -529,7 +540,7 @@ function missedDetail(
 /** A pact's card on Today and the section it goes in. */
 type TodayPlacement =
   | { section: "to-do"; card: TodayToDoCard | TodayAnkiCard }
-  | { section: "later"; card: TodayToDoCard }
+  | { section: "could-do"; card: TodayToDoCard }
   | { section: "automatic"; card: TodayAutomaticCard }
   | { section: "no-sleep-data"; card: TodayNoSleepDataCard }
   | { section: "coming-up"; card: TodayComingUpCard };
