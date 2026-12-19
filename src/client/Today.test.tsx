@@ -673,7 +673,7 @@ describe("Today's headings", () => {
     };
   }
 
-  test("a Missed day is under Needs action; what's due today and later each have a heading and a total", async () => {
+  test("a Missed day is under Needs action; what's due today and what can wait each have a heading and a total", async () => {
     const piano: Json<TodayToDoCard> = {
       kind: "evidence",
       evidenceKind: "camera",
@@ -687,6 +687,7 @@ describe("Today's headings", () => {
       dueAt: "2026-01-12T05:00:00Z",
       dueBy: null,
       period: { scheduleKind: "weekly-count", sessions: 1, waiting: 0, target: 3 },
+      spareDays: 5,
     };
     const [toDo, missed] = TODAY.sections;
     stubApi({
@@ -715,14 +716,44 @@ describe("Today's headings", () => {
     });
     renderToday();
     expect(await underHeading("Needs action")).toEqual({ names: ["Gym"], total: "" });
-    expect(await underHeading("Due today")).toEqual({ names: ["Spanish", "Bedtime"], total: "$15" });
-    expect(await underHeading("This week")).toEqual({ names: ["Pay Sam", "Piano"], total: "$20" });
+    expect(await underHeading("Must do today")).toEqual({ names: ["Spanish", "Bedtime"], total: "$15" });
+    expect(await underHeading("Could do today")).toEqual({ names: ["Pay Sam", "Piano"], total: "$20" });
     const pianoRow = await card("Piano");
     expect(pianoRow.textContent).toContain("$10");
-    expect(pianoRow.textContent).toContain("1 of 3 · by Sun Jan 11");
+    expect(pianoRow.textContent).toContain("1 of 3 · 5 spare days");
   });
 
-  test("a To do due more than 7 days out is under Due later, not This week", async () => {
+  test("a week with no spare days is a must today, and its line says which days it needs", async () => {
+    vi.setSystemTime(new Date("2026-01-10T15:00:00Z"));
+    const week = (pactId: string, name: string, spareDays: number): Json<TodayToDoCard> => ({
+      kind: "evidence",
+      evidenceKind: "camera",
+      pactId,
+      name,
+      penaltyCents: 500,
+      penaltyIfMissedCents: 1000,
+      editWindowClosesAt: null,
+      occurrenceDate: "2026-01-05",
+      dueAt: "2026-01-12T05:00:00Z",
+      dueBy: null,
+      period: { scheduleKind: "weekly-count", sessions: 1, waiting: 0, target: 3 },
+      spareDays,
+    });
+    stubApi({
+      today: answers({
+        ...TODAY,
+        date: "2026-01-10",
+        sections: [{ kind: "to-do", cards: [week("gym", "Gym", 0), week("piano", "Piano", 1)] }],
+      }),
+    });
+    renderToday();
+    expect(await underHeading("Must do today")).toEqual({ names: ["Gym"], total: "$10" });
+    expect(await underHeading("Could do today")).toEqual({ names: ["Piano"], total: "$10" });
+    const gym = await card("Gym");
+    expect(gym.querySelector(".meta.due")!.textContent).toBe("1 of 3 · today and tomorrow");
+  });
+
+  test("a One-time pact due on a later day can be done today", async () => {
     const visa: Json<TodayToDoCard> = {
       kind: "evidence",
       evidenceKind: "camera",
@@ -738,11 +769,12 @@ describe("Today's headings", () => {
     };
     stubApi({ today: answers({ ...TODAY, sections: [{ kind: "to-do", cards: [visa] }] }) });
     renderToday();
-    expect(await underHeading("Due later")).toEqual({ names: ["Visa"], total: "$50" });
-    expect(screen.queryByRole("region", { name: "This week" })).toBeNull();
+    expect(await underHeading("Could do today")).toEqual({ names: ["Visa"], total: "$50" });
+    expect((await card("Visa")).textContent).toContain("By Tue Jan 20 midnight");
+    expect(screen.queryByRole("region", { name: "Must do today" })).toBeNull();
   });
 
-  test("tonight's bedtime is under Due today, even while last night's No sleep data row needs action", async () => {
+  test("tonight's bedtime is a must today, even while last night's No sleep data row needs action", async () => {
     stubApi({
       today: answers({
         ...TODAY,
@@ -768,7 +800,7 @@ describe("Today's headings", () => {
     });
     renderToday();
     expect(await underHeading("Needs action")).toEqual({ names: ["Bedtime"], total: "" });
-    expect(await underHeading("Due today")).toEqual({ names: ["Bedtime"], total: "$10" });
+    expect(await underHeading("Must do today")).toEqual({ names: ["Bedtime"], total: "$10" });
   });
 });
 
@@ -786,16 +818,17 @@ describe("a Once a month or Every 2 weeks pact on Today", () => {
     dueAt: "2026-02-01T05:00:00Z",
     dueBy: null,
     period: { scheduleKind: "once-a-month", sessions: 0, waiting: 0, target: 1 },
+    spareDays: 26,
     ...over,
   });
   const today = (...sections: TodayResponse["sections"]): TodayResponse => ({ ...TODAY, sections });
 
-  test("before its last 7 days, it's a small card under This month, with Take photo", async () => {
+  test("before its last 7 days, it's under Could do today with its spare days, with Take photo", async () => {
     stubApi({ today: answers(today({ kind: "later", cards: [periodCard()] })) });
     renderToday();
-    const section = (await screen.findByText("This month")).closest("section")!;
+    const section = await screen.findByRole("region", { name: "Could do today" });
     const later = within(section).getByRole("heading", { name: "Call Grandma" }).closest("article")!;
-    expect(later.textContent).toContain("0 of 1 · by Sat Jan 31");
+    expect(later.textContent).toContain("0 of 1 · 26 spare days");
     expect(within(later).getByRole("button", { name: "Take photo" })).toBeTruthy();
     expect(within(later).queryByRole("button", { name: "File excuse" })).toBeNull();
   });
@@ -813,30 +846,12 @@ describe("a Once a month or Every 2 weeks pact on Today", () => {
     expect(photo.querySelector('input[type="file"]')!.hasAttribute("capture")).toBe(false);
   });
 
-  test("the section is These 2 weeks for 2 weeks only, and Due later for both", async () => {
-    const fortnight = periodCard({
-      pactId: "clean",
-      name: "Clean the flat",
-      occurrenceDate: "2026-01-05",
-      dueAt: "2026-01-19T05:00:00Z",
-      period: { scheduleKind: "every-2-weeks", sessions: 0, waiting: 0, target: 1 },
-    });
-    stubApi({ today: answers(today({ kind: "later", cards: [fortnight] })) });
-    const { unmount } = renderToday();
-    expect(await screen.findByText("These 2 weeks")).toBeTruthy();
-    unmount();
-
-    stubApi({ today: answers(today({ kind: "later", cards: [fortnight, periodCard()] })) });
-    renderToday();
-    expect(await screen.findByText("Due later")).toBeTruthy();
-  });
-
-  test("before its last 7 days, with a trip ahead, its small card says to do it by the day before", async () => {
+  test("before its last 7 days, with a trip ahead, its spare days run to the day before the trip", async () => {
     const tripAhead = { period: "2026-01-01", firstDay: "2026-01-28", lastDay: "2026-02-05", doItBy: "2026-01-27" };
-    stubApi({ today: answers(today({ kind: "later", cards: [periodCard({ tripAhead })] })) });
+    stubApi({ today: answers(today({ kind: "later", cards: [periodCard({ tripAhead, spareDays: 22 })] })) });
     renderToday();
     const later = (await screen.findByRole("heading", { name: "Call Grandma" })).closest("article")!;
-    expect(later.textContent).toContain("0 of 1 · do it by Tue Jan 27");
+    expect(later.textContent).toContain("0 of 1 · 22 spare days before your trip");
   });
 
   test("a small card still in its edit window shows how long is left to edit", async () => {
@@ -875,24 +890,29 @@ describe("a Once a month or Every 2 weeks pact on Today", () => {
     ).toBeTruthy();
   });
 
-  test("in its last 7 days, it's under This week with the days left", async () => {
-    vi.setSystemTime(new Date("2026-01-27T15:00:00Z"));
-    stubApi({ today: answers({ ...today({ kind: "to-do", cards: [periodCard()] }), date: "2026-01-27" }) });
+  test("on its last day, it's a must today", async () => {
+    vi.setSystemTime(new Date("2026-01-31T15:00:00Z"));
+    stubApi({
+      today: answers({ ...today({ kind: "to-do", cards: [periodCard({ spareDays: 0 })] }), date: "2026-01-31" }),
+    });
     renderToday();
-    const todo = within(await screen.findByRole("region", { name: "This week" })).getByRole("article");
-    expect(todo.textContent).toContain("0 of 1 · by Sat Jan 31 · 5 days left");
+    const todo = within(await screen.findByRole("region", { name: "Must do today" })).getByRole("article");
+    expect(todo.textContent).toContain("0 of 1 · today");
     expect(within(todo).getByRole("button", { name: "Take photo" })).toBeTruthy();
   });
 
-  test("with a trip ahead, the To do card says to do it before the trip", async () => {
-    vi.setSystemTime(new Date("2026-01-21T15:00:00Z"));
+  test("with a trip ahead, it's a must on the day before the trip", async () => {
+    vi.setSystemTime(new Date("2026-01-27T15:00:00Z"));
     const tripAhead = { period: "2026-01-01", firstDay: "2026-01-28", lastDay: "2026-02-05", doItBy: "2026-01-27" };
     stubApi({
-      today: answers({ ...today({ kind: "to-do", cards: [periodCard({ tripAhead })] }), date: "2026-01-21" }),
+      today: answers({
+        ...today({ kind: "to-do", cards: [periodCard({ tripAhead, spareDays: 0 })] }),
+        date: "2026-01-27",
+      }),
     });
     renderToday();
-    const todo = within(await screen.findByRole("region", { name: "This week" })).getByRole("article");
-    expect(todo.textContent).toContain("do it by Tue Jan 27 · 7 days left");
+    const todo = within(await screen.findByRole("region", { name: "Must do today" })).getByRole("article");
+    expect(todo.textContent).toContain("0 of 1 · today");
     expect(todo.textContent).toContain("You're away Wed Jan 28 – Thu Feb 5");
   });
 });

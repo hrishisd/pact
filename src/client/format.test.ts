@@ -13,7 +13,6 @@ import {
   inBedByName,
   parseCents,
   remindersText,
-  timeLeft,
   weekdayName,
 } from "./format.ts";
 
@@ -80,19 +79,6 @@ describe("Anki check times read in the profile's timezone", () => {
   ])("in %s, %s", (timeZone, time) => {
     expect(clockTime(checkedAt, timeZone)).toBe(time);
     expect(ankiMissText({ cardsLeft: 12, checkedAt }, timeZone)).toBe(`12 cards left at ${time}`);
-  });
-});
-
-describe("timeLeft", () => {
-  const HOUR = 3_600_000;
-  test.each([
-    [45 * HOUR + 20 * 60_000, "1d 21h"],
-    [24 * HOUR, "1d 0h"],
-    [24 * HOUR - 60_000, "23h 59m"],
-    [5 * HOUR, "5h 0m"],
-    [-1, "0h 0m"],
-  ])("%d ms reads %s", (ms, text) => {
-    expect(timeLeft(ms)).toBe(text);
   });
 });
 

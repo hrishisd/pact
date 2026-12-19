@@ -1,5 +1,5 @@
 // The Today tab: alerts, then one-line rows under headings (Needs action,
-// Due today, This week, the later periods, Coming up), then what's waiting
+// Must do today, Could do today, Coming up), then what's waiting
 // for approval, then Yesterday: how each pact due yesterday did. Each row
 // leads with what a miss would cost, and has one action. Evidence is
 // submitted inline on a row; an excuse is filed in the File excuse sheet,
@@ -44,7 +44,7 @@ import {
   type PeriodProgress,
   type PhotoKind,
 } from "../shared/types.ts";
-import { addDays, dayCount } from "../shared/calendar.ts";
+import { dayCount } from "../shared/calendar.ts";
 import { AnkiConnectionAlert, AnkiDeckMissing } from "./anki.tsx";
 import { AppleHealthConnectionAlert, useReloadOnReturn } from "./apple-health.tsx";
 import { BEDTIME_TEXT, inBedText } from "./bedtime-text.ts";
@@ -67,7 +67,6 @@ import {
   NIGHT_CLOSES_TEXT,
   periodName,
   thisPeriod,
-  timeLeft,
 } from "./format.ts";
 import { datesText } from "./excuse-days.tsx";
 import { firstName, plural } from "./vacation-text.ts";
@@ -350,19 +349,15 @@ interface Heading {
 
 /**
  * The core's sections under Today's headings, empty ones left out. Needs
- * action: No sleep data nights, then Missed days. Due today: what is due
- * today, and tonight's bedtime, soonest first. This week: what else is due
- * in the next 7 days, such as Weekly count weeks and Every 2 weeks and Once
- * a month periods in their last 7 days. Then the later section, with
- * anything due after that, under its title, and Coming up.
+ * action: No sleep data nights, then Missed days. Must do today: what is due
+ * today, tonight's bedtime, and periods with no spare days. Could do today:
+ * every other To do and later card. Each soonest due first. Then Coming up.
  */
 function headings(sections: Json<TodaySection>[], date: LocalDate, timezone: string): Heading[] {
   const needsAction: TodayItem[] = [];
-  const dueToday: Extract<TodayItem, { kind: "to-do" | "automatic" }>[] = [];
-  const thisWeek: TodayItem[] = [];
-  const later: Json<TodayToDoCard | TodayAnkiCard | TodayBillCard>[] = [];
+  const mustDo: Extract<TodayItem, { kind: "to-do" | "automatic" }>[] = [];
+  const couldDo: Extract<TodayItem, { kind: "to-do" }>[] = [];
   const comingUp: TodayItem[] = [];
-  const weekEnds = addDays(date, 6);
   for (const section of sections) {
     switch (section.kind) {
       case "no-sleep-data":
@@ -371,7 +366,7 @@ function headings(sections: Json<TodaySection>[], date: LocalDate, timezone: str
           // Tonight's deadline rides on last night's card: it's due today all the same.
           if (card.tonight) {
             const { name, pactId, penaltyCents } = card;
-            dueToday.push({
+            mustDo.push({
               kind: "automatic",
               card: { name, pactId, penaltyCents, editWindowClosesAt: null, ...card.tonight },
             });
@@ -382,40 +377,39 @@ function headings(sections: Json<TodaySection>[], date: LocalDate, timezone: str
         needsAction.push(...section.cards.map((card) => ({ kind: section.kind, card })));
         break;
       case "to-do":
+      case "later":
         for (const card of section.cards) {
-          const day = dueDay(card);
-          if (day <= date) dueToday.push({ kind: "to-do", card });
-          else if (day <= weekEnds) thisWeek.push({ kind: "to-do", card });
-          else later.push(card);
+          (mustDoToday(card) ? mustDo : couldDo).push({ kind: "to-do", card });
         }
         break;
       case "automatic":
-        dueToday.push(...section.cards.map((card) => ({ kind: section.kind, card })));
-        break;
-      case "later":
-        later.push(...section.cards);
+        mustDo.push(...section.cards.map((card) => ({ kind: section.kind, card })));
         break;
       case "coming-up":
         comingUp.push(...section.cards.map((card) => ({ kind: section.kind, card })));
         break;
     }
   }
-  // The sort is stable, and each section comes soonest first.
-  dueToday.sort((a, b) => Date.parse(a.card.dueAt) - Date.parse(b.card.dueAt));
+  const soonestFirst = (a: { card: { dueAt: string } }, b: { card: { dueAt: string } }) =>
+    Date.parse(a.card.dueAt) - Date.parse(b.card.dueAt);
+  mustDo.sort(soonestFirst);
+  couldDo.sort(soonestFirst);
   const all: Heading[] = [
     { title: "Needs action", items: needsAction, total: false, hot: true },
-    { title: "Due today", items: dueToday, total: true },
-    { title: "This week", items: thisWeek, total: true },
-    { title: laterTitle(later), items: later.map((card) => ({ kind: "to-do", card })), total: true },
+    { title: "Must do today", items: mustDo, total: true },
+    { title: "Could do today", items: couldDo, total: true },
     { title: "Coming up", items: comingUp, total: false },
   ];
   return all.filter((heading) => heading.items.length > 0);
 
-  /** The day a To do card is due by: an Anki day's own, a period's last day (or the day before a trip ahead), a bill's due day. */
-  function dueDay(card: Json<TodayToDoCard | TodayAnkiCard | TodayBillCard>): LocalDate {
-    if (card.kind === "anki" || (card.kind === "evidence" && !card.period)) return card.occurrenceDate;
-    if (card.kind === "evidence" && card.tripAhead) return card.tripAhead.doItBy;
-    return dueDayOf(card.dueAt, timezone);
+  /**
+   * A period is a must with no spare days; anything else when it's due by
+   * today: an Anki day, a day's photo (a One-time one on its deadline's date), a bill.
+   */
+  function mustDoToday(card: Json<TodayToDoCard | TodayAnkiCard | TodayBillCard>): boolean {
+    if (card.kind === "evidence" && card.spareDays !== undefined) return card.spareDays <= 0;
+    const day = card.kind === "bill" ? dueDayOf(card.dueAt, timezone) : card.occurrenceDate;
+    return day <= date;
   }
 }
 
@@ -526,11 +520,7 @@ function Item({
           name={item.card.name}
           editWindowClosesAt={item.card.editWindowClosesAt}
           now={now}
-          line={
-            <div className="meta">
-              In bed by {clockText(item.card.inBedBy)} · {timeLeft(Date.parse(item.card.dueAt) - now)}
-            </div>
-          }
+          line={<div className="meta">In bed by {clockText(item.card.inBedBy)}</div>}
           actions={<AutomaticMark />}
           onOpen={openPact(item.card)}
         />
@@ -558,11 +548,7 @@ function Item({
             now={now}
             amountCents={amountCents}
             name={`Pay ${bill.recipientName}`}
-            line={
-              <div className="meta due">
-                {formatDueAt(bill.dueAt, timezone)} · {timeLeft(Date.parse(bill.dueAt) - now)}
-              </div>
-            }
+            line={<div className="meta due">By {formatDueAt(bill.dueAt, timezone)}</div>}
             actions={<RecordPaymentAction recipientId={bill.recipientId} primary onSent={onChanged} />}
             onOpen={() => onOpenLedger(bill.recipientId, bill.recipientName)}
           />
@@ -616,8 +602,8 @@ function EvidenceRow({
         ) : (
           <div className="meta due">
             {/* A One-time pact with Submit anytime is due on its deadline's date. */}
-            {dateUnlessToday(card.occurrenceDate, now, timezone)?.concat(" ")}
-            {card.dueBy === null ? "midnight" : clockText(card.dueBy)} · {timeLeft(Date.parse(card.dueAt) - now)}
+            By {dateUnlessToday(card.occurrenceDate, now, timezone)?.concat(" ")}
+            {card.dueBy === null ? "midnight" : clockText(card.dueBy)}
           </div>
         )
       }
@@ -646,13 +632,13 @@ function PeriodDots({ period: { sessions, waiting, target } }: { period: Json<Pe
 }
 
 /**
- * A period's line: "1 of 3", and when it's due; a month or 2 weeks also say
- * how many days are left, and with a trip ahead, the day to do it by and the
- * trip. With a due-by time, when today's photo is.
+ * A period's line: "1 of 3", then with no spare days the days it needs, in
+ * orange, else its spare days. With a trip ahead, the trip. With a due-by
+ * time, when today's photo is.
  */
 function PeriodLine({
   card,
-  period: { sessions, target, scheduleKind },
+  period: { sessions, target },
   timezone,
   now,
 }: {
@@ -662,15 +648,14 @@ function PeriodLine({
   now: number;
 }) {
   const trip = card.tripAhead;
-  const last = dueDayOf(card.dueAt, timezone);
-  const by = trip?.doItBy ?? last;
+  const spare = card.spareDays ?? 0;
   return (
     <>
-      <div className="meta">
+      <div className={spare > 0 ? "meta" : "meta due"}>
         {sessions} of {target} ·{" "}
-        {scheduleKind === "weekly-count"
-          ? `by ${formatDate(last)}`
-          : `${trip ? "do it by" : "by"} ${formatDate(by)} · ${daysLeft(by, now, timezone)}`}
+        {spare > 0
+          ? `${plural(spare, "spare day", "spare days")}${trip ? " before your trip" : ""}`
+          : everyDayText(trip?.doItBy ?? dueDayOf(card.dueAt, timezone), now, timezone)}
         {card.dueBy !== null && ` · today's photo by ${clockText(card.dueBy)}`}
       </div>
       {trip && <div className="meta">You're away {datesText(trip.firstDay, trip.lastDay)}</div>}
@@ -678,20 +663,11 @@ function PeriodLine({
   );
 }
 
-/** "5 days left", counting today, until the end of `last`. */
-function daysLeft(last: LocalDate, now: number, timezone: string): string {
-  return `${plural(dayCount(dateIn(now, timezone), last), "day", "days")} left`;
-}
-
-/**
- * The later heading's title: "This month" when every card under it is
- * monthly, "These 2 weeks" when every one is, else "Due later".
- */
-function laterTitle(cards: Json<TodayToDoCard | TodayAnkiCard | TodayBillCard>[]): string {
-  const kinds = new Set(cards.map((card) => (card.kind === "evidence" ? card.period?.scheduleKind : card.kind)));
-  if (kinds.size === 1 && kinds.has("once-a-month")) return "This month";
-  if (kinds.size === 1 && kinds.has("every-2-weeks")) return "These 2 weeks";
-  return "Due later";
+/** Each day from today to `last`: "today", "today and tomorrow", or "every day through Sun Dec 20". */
+function everyDayText(last: LocalDate, now: number, timezone: string): string {
+  const days = dayCount(dateIn(now, timezone), last);
+  if (days <= 1) return "today";
+  return days === 2 ? "today and tomorrow" : `every day through ${formatDate(last)}`;
 }
 
 /** Pact checks this one by itself: an Anki deck or a night's sleep. */
@@ -708,7 +684,7 @@ function AutomaticMark() {
  * 6pm still counts. Oura's syncs from the Oura app, and Today checks Oura
  * itself; Apple Health's comes from the Pact Health Shortcut, which Sync now
  * runs. File excuse covers a night without the tracker. Tonight's deadline,
- * which rides on its card, has its own row under Due today.
+ * which rides on its card, has its own row under Must do today.
  */
 function NoSleepDataRow({
   card,
@@ -753,9 +729,7 @@ function NoSleepDataRow({
         <>
           <div className="meta">{checking ? "Checking Oura…" : `${night} night hasn't synced yet. ${toSync}`}</div>
           {oura && check.unreachable && !checking && <div className="meta unreached">{UNREACHED_TEXT.oura}</div>}
-          <div className="meta due">
-            Missed at {NIGHT_CLOSES_TEXT} if it hasn't synced · {timeLeft(Date.parse(card.closesAt) - now)}
-          </div>
+          <div className="meta due">Missed at {NIGHT_CLOSES_TEXT} if it hasn't synced</div>
         </>
       }
       actions={
@@ -793,11 +767,7 @@ function AnkiRow({
   onOpen: () => void;
 }) {
   const { lastCheck } = card;
-  const due = (
-    <span className="due">
-      {card.dueBy === null ? "midnight" : clockText(card.dueBy)} · {timeLeft(Date.parse(card.dueAt) - now)}
-    </span>
-  );
+  const due = <span className="due">by {card.dueBy === null ? "midnight" : clockText(card.dueBy)}</span>;
   return (
     <TodayRow
       amountCents={amountCents}

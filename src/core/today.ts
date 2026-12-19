@@ -1,9 +1,9 @@
 // Today: the owner's alerts, the sections each Active pact's card goes in,
 // Waiting for approval, and yesterday.
 
-import { addDays } from "../shared/calendar.ts";
+import { addDays, dayCount } from "../shared/calendar.ts";
 import { isBedtimeKind } from "../shared/evidence-kinds.ts";
-import { isPeriodSchedule } from "../shared/schedules.ts";
+import { isPeriodSchedule, lastDayOf } from "../shared/schedules.ts";
 import type {
   AccountId,
   BedtimeKind,
@@ -353,7 +353,8 @@ function photoToday(
     if (!period) return null;
     const trip = tripAhead(ctx, pact.id, schedule, open.date, today);
     const window = reminderWindow(ctx, pact.id, schedule, open.date);
-    const { target, sessions } = period.period;
+    const { target, sessions, waiting } = period.period;
+    const daysLeft = dayCount(today, trip?.doItBy ?? lastDayOf(schedule, open.date));
     const card: TodayToDoCard = {
       kind: "evidence",
       evidenceKind,
@@ -361,6 +362,7 @@ function photoToday(
       penaltyIfMissedCents: missedPenaltyCents(pactCard.penaltyCents, target, sessions),
       editWindowClosesAt,
       ...period,
+      spareDays: daysLeft - (target - sessions - waiting),
       ...(trip && { tripAhead: trip }),
     };
     return { section: today < window.first ? "later" : "to-do", card };

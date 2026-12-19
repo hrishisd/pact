@@ -85,10 +85,10 @@ test("an owner and a reviewer go from friends to a recorded payment", async ({ b
     await expect(owner.getByRole("heading", { name: "Gym", level: 1 })).toBeVisible();
   });
 
-  await test.step("the owner submits evidence from its row under Due today", async () => {
+  await test.step("the owner submits evidence from its row under Must do today", async () => {
     await owner.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Today" }).click();
     const toDo = owner
-      .getByRole("region", { name: "Due today" })
+      .getByRole("region", { name: "Must do today" })
       .getByRole("article")
       .filter({ has: owner.getByRole("heading", { name: "Gym" }) });
     const chooser = owner.waitForEvent("filechooser");

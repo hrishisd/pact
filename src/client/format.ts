@@ -116,14 +116,6 @@ export function dateUnlessToday(date: LocalDate, now: number, timeZone: string):
   return date === dateIn(now, timeZone) ? null : formatDate(date);
 }
 
-/** Time left as "16h 19m", or "1d 21h" from 24 hours up. Never negative. */
-export function timeLeft(ms: number): string {
-  const minutes = Math.floor(Math.max(0, ms) / 60_000);
-  const hours = Math.floor(minutes / 60);
-  if (hours >= 24) return `${Math.floor(hours / 24)}d ${hours % 24}h`;
-  return `${hours}h ${minutes % 60}m`;
-}
-
 /** Time left to file an excuse, in whole hours as the spec writes it: "31h", or "45m" under an hour. Never negative. */
 export function hoursLeft(ms: number): string {
   const minutes = Math.floor(Math.max(0, ms) / 60_000);

@@ -1246,6 +1246,13 @@ export interface TodayToDoCard extends TodayPactCard {
   dueBy: ClockTime | null;
   /** Period schedules only: the period so far. */
   period?: PeriodProgress;
+  /**
+   * Period schedules only: its spare days, the days left for evidence
+   * (today included, up to the period's last day or a trip ahead's do-it-by
+   * day) less the days its target still needs, waiting evidence counted.
+   * At 0 or below, today's evidence is needed to reach the target.
+   */
+  spareDays?: number;
   /** Every 2 weeks and Once a month only: the trip ahead of the period, if any. */
   tripAhead?: TripAhead;
 }

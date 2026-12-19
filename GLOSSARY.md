@@ -33,6 +33,10 @@ _Avoid_: Cycle
 **Reminder window**:
 The days of an Every 2 weeks or Once a month period on which Today shows it under To do and its reminders go off: its last 7 days, or from 7 days before a trip ahead to the period's end. Reminders skip the trip's own days. Before it, Today shows the period in a quiet section of its own.
 
+**Spare days**:
+How many days a period can still go without evidence and reach its target: the days left for evidence, today included (up to the day before a trip ahead), less the days still needed. At 0 the period is a must today on Today.
+_Avoid_: Slack
+
 **Trip ahead**:
 A vacation, waiting or approved, that doesn't cover an Every 2 weeks or Once a month period but starts after its first day and reaches its last 7 days. The owner is told to do it by the day before the trip, and the reminder window starts 7 days before it.
 

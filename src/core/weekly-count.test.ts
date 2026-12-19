@@ -842,8 +842,30 @@ describe("Today", () => {
         dueAt: s.at("Mon+2 00:00"),
         dueBy: null,
         period: { scheduleKind: "weekly-count", sessions: 1, waiting: 1, target: 3 },
+        // Wed to Sun is 5 days left, and one more day reaches 3.
+        spareDays: 4,
       } satisfies TodayToDoCard,
     ]);
+  });
+
+  test("spare days count today until the week's last, less the days still needed, and go below 0 once the target is out of reach", async () => {
+    const s = scenario();
+    const { owner, createPact } = await ownerWithReviewers(s);
+    const piano = await createPact("Piano", weekly(3));
+    const spareDays = () =>
+      cards(owner, "to-do").flatMap((card) =>
+        card.kind === "evidence" && card.pactId === piano ? [card.spareDays] : [],
+      );
+
+    s.setClockTo("Thu+1 10:00");
+    expect(spareDays()).toEqual([1]);
+    s.setClockTo("Fri+1 10:00");
+    expect(spareDays()).toEqual([0]);
+    await submit(owner, piano);
+    s.setClockTo("Sat+1 10:00");
+    expect(spareDays()).toEqual([0]);
+    s.setClockTo("Sun+1 23:00");
+    expect(spareDays()).toEqual([-1]);
   });
 
   test("leaves To do for a day with evidence, and once the target is met or waiting for approval", async () => {

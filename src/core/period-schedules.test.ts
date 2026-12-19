@@ -339,6 +339,8 @@ describe("the reminder window", () => {
     s.setClockTo("Wed+2 10:00");
     expect(cards(owner, "to-do").find((card) => "pactId" in card && card.pactId === call)).toMatchObject({
       tripAhead: trip,
+      // Wed to the Tue before the trip is 7 days, and one is needed.
+      spareDays: 6,
     });
     expect(pactOf(owner, call).tripAhead).toEqual(trip);
 
