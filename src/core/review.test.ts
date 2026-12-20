@@ -19,6 +19,7 @@ describe("the Review Queue", () => {
       ownerName: "owner",
       description: "A photo of Gym",
       photoIds: s.photoStore.photoIds,
+      note: null,
       submittedAt: s.at("Mon 18:00"),
       occurrenceDate: s.date("Mon"),
       penaltyCents: 500,

@@ -217,3 +217,26 @@ test("an end request with nothing open says approving ends the pact now", async 
     ),
   ).toBeTruthy();
 });
+
+test("an evidence item shows the owner's note with the photos", async () => {
+  const evidence: Extract<ReviewQueueResponse[number], { kind: "evidence" }> = {
+    kind: "evidence",
+    id: "e1",
+    pactId: "gym",
+    pactName: "Gym",
+    ownerName: "Jordan Lee",
+    description: "Me at the gym",
+    photoIds: ["p1"],
+    note: "Forgot the photo at the gym; went with Sam",
+    submittedAt: "2026-12-01T17:00:00.000Z",
+    occurrenceDate: "2026-12-01",
+    penaltyCents: 500,
+    recipientName: "Sam Rivera",
+    thread: { comments: [], waitingOnReply: false },
+  };
+  stubApi({ reviewQueue: answers<ReviewQueueResponse>([evidence]), waitingOnReply: answers<ReviewQueueResponse>([]) });
+  renderWithUser(<Review timezone="America/New_York" onQueue={vi.fn()} />);
+
+  const card = (await screen.findByRole("heading", { name: "Gym" })).closest("article")!;
+  expect(within(card).getByText("“Forgot the photo at the gym; went with Sam”")).toBeTruthy();
+});

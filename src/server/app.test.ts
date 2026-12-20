@@ -20,6 +20,7 @@ import {
   AUTH_ERROR_PATH,
   DEV_ADVANCE_PATH,
   DEV_SIGN_IN_PATH,
+  EVIDENCE_NOTE_FIELD,
   EVIDENCE_PHOTO_FIELD,
   INVITE_REQUIRED_PATH,
   INVITE_TOKEN_SIGN_IN_KEY,
@@ -1229,6 +1230,26 @@ describe("evidence", () => {
     expect(uploadLines()).toEqual([expect.stringMatching(/^evidence-upload outcome=unreadable receiveMs=\d+$/)]);
   });
 
+  test("a note goes with the photos to the core; a note that's a file is an invalid request", async () => {
+    const { s, owner, friend, pactId } = await ownerWithPact();
+
+    expect(
+      await owner.postForm(API_PATHS.evidence(pactId), [
+        [EVIDENCE_NOTE_FIELD, new File(["note"], "note.txt")],
+        [EVIDENCE_PHOTO_FIELD, jpeg()],
+      ]),
+    ).toEqual({ status: 400, body: { error: "invalid-request" } });
+    expect(s.photoStore.photoIds).toEqual([]);
+
+    const submitted = await owner.postForm(API_PATHS.evidence(pactId), [
+      [EVIDENCE_NOTE_FIELD, "Went with Dorrin"],
+      [EVIDENCE_PHOTO_FIELD, jpeg()],
+    ]);
+    expect(submitted.body).toMatchObject({ ok: true });
+    const queue = await friend.get<ReviewQueueResponse>(API_PATHS.reviewQueue);
+    expect(queue.body).toEqual([expect.objectContaining({ kind: "evidence", note: "Went with Dorrin" })]);
+  });
+
   test("too many photos is the core's refusal, as data", async () => {
     const { s, owner, pactId } = await ownerWithPact();
 
@@ -1278,6 +1299,7 @@ describe("evidence", () => {
             ownerName: "owner",
             description: "Me at the gym",
             photoIds: s.photoStore.photoIds,
+            note: null,
             submittedAt: "2026-01-05T14:11:00.000Z",
             occurrenceDate: "2026-01-05",
             penaltyCents: 500,

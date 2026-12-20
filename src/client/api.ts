@@ -5,6 +5,7 @@ import {
   API_PATHS,
   AUTH_BASE_PATH,
   AUTH_ERROR_PATH,
+  EVIDENCE_NOTE_FIELD,
   EVIDENCE_PHOTO_FIELD,
   EXCUSE_FROM_FIELD,
   EXCUSE_REASON_FIELD,
@@ -280,8 +281,9 @@ export const api = {
   withdrawChangeRequest: (changeRequestId: string) =>
     post<WithdrawChangeRequestResponse>(API_PATHS.withdrawChangeRequest(encodeURIComponent(changeRequestId))),
   /** `photos` are already shrunk (photos.ts), in the order taken. */
-  submitEvidence: (pactId: string, photos: Blob[]) => {
+  submitEvidence: (pactId: string, photos: Blob[], note: string) => {
     const form = new FormData();
+    form.append(EVIDENCE_NOTE_FIELD, note);
     photos.forEach((photo, i) => form.append(EVIDENCE_PHOTO_FIELD, photo, `photo-${i + 1}.jpg`));
     return postForm<SubmitEvidenceResponse>(API_PATHS.evidence(encodeURIComponent(pactId)), form);
   },

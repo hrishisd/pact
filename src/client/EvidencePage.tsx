@@ -67,6 +67,7 @@ function EvidenceView({
           <span>{evidence.description}</span>
         </div>
         <StateLine state={evidence.state} timezone={timezone} />
+        {evidence.note !== null && <span className="quote">“{evidence.note}”</span>}
         <PhotoLinks photoIds={evidence.photoIds} />
       </article>
       <OwnerThread itemId={evidence.id} thread={evidence.thread} timezone={timezone} onReplied={onReplied} />

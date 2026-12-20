@@ -106,6 +106,7 @@ Known bugs are marked **Known bug** and link to the ticket that fixes them. A ti
 ### Evidence
 
 - Camera and Photo only. One to 10 photos (`MAX_EVIDENCE_PHOTOS`), for the occurrence open now and before its due time. The received time is the latest photo's receipt (`submitEvidence`, `evidence.ts`; `evidenceAcceptance`, `evidence.ts`). Test: `evidence.test.ts`.
+- The owner can add an optional note with the photos, such as "Forgot to take a photo at the gym; went with Sam". Today's row offers the Note box once a photo is picked. The note is trimmed, and a blank one is none. The reviewer sees it above the photos in the Review Queue, and the owner on the evidence page. The push to reviewers doesn't carry it. Test: `evidence.test.ts`, "a note with the photos".
 - One piece of evidence per day may wait or be approved. On a Weekly count, a day with rejected evidence takes no more (decided in pact-v0 ticket 14). Evidence is refused once the occurrence is judged or the pact has Ended.
 - A rejection judges the occurrence Missed at once, unless the day was excused ahead, which leaves it Excused (`decideEvidence`, `evidence.ts`; decided in pact-v0 ticket 07). Test: `rejection.test.ts`.
 - An approval judges the occurrence Satisfied at once if it is past its due time. A late decision on a Weekly count week judges the week at once: Satisfied if its approved days reach the target, else Missed, with the Missed push.
@@ -235,7 +236,7 @@ The five kinds are evidence, excuses, vacations, payments and change requests.
 
 ## Text and request limits
 
-- Free text is capped, counted after trimming: a pact's or a recipient's name at 80 characters (`MAX_NAME_CHARS`), and every other text at 2,000 (`MAX_TEXT_CHARS`, both in `src/shared/types.ts`): a pact's description, change request and end request notes, excuse reasons, vacation and payment notes, reject reasons, questions and replies. Longer text is refused with `text-too-long` (`text-limits.ts`). The client's text fields stop at the same caps (`maxLength`). Test: `text-limits.test.ts`.
+- Free text is capped, counted after trimming: a pact's or a recipient's name at 80 characters (`MAX_NAME_CHARS`), and every other text at 2,000 (`MAX_TEXT_CHARS`, both in `src/shared/types.ts`): a pact's description, evidence notes, change request and end request notes, excuse reasons, vacation and payment notes, reject reasons, questions and replies. Longer text is refused with `text-too-long` (`text-limits.ts`). The client's text fields stop at the same caps (`maxLength`). Test: `text-limits.test.ts`.
 - An /api request body over 64 KB is refused with HTTP 413 (`body-too-large`) before it is read. The three photo upload routes (evidence, excuses, payments) have their own larger limits (`MAX_JSON_BODY_BYTES`, `postPhotos`, `src/server/app.ts`). Test: `app.test.ts`, "a JSON body over 64 KB".
 - Text stored before these caps is left as it is.
 

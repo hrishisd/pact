@@ -74,6 +74,33 @@ describe("submitting evidence", () => {
   });
 });
 
+describe("a note with the photos", () => {
+  test("is optional; trimmed, it shows to the reviewers and on the evidence page, and a blank one is none", async () => {
+    const s = scenario();
+    const { owner, reviewer, createPact } = await ownerWithReviewers(s);
+    const gym = await createPact("Gym", MON_WED_FRI);
+
+    s.setClockTo("Mon 18:00");
+    const noted = ok(await owner.submitEvidence(gym, [photo()], "  Forgot the photo; went with Dorrin  "));
+    s.setClockTo("Wed 18:00");
+    const blank = ok(await owner.submitEvidence(gym, [photo()], "   "));
+    s.setClockTo("Fri 18:00");
+    const none = ok(await owner.submitEvidence(gym, [photo()]));
+
+    expect(reviewer.reviewQueue().map((item) => item.kind === "evidence" && item.note)).toEqual([
+      "Forgot the photo; went with Dorrin",
+      null,
+      null,
+    ]);
+    expect(
+      [noted, blank, none].map(({ evidenceId }) => {
+        const page = owner.evidence(evidenceId);
+        return page.ok && page.evidence.note;
+      }),
+    ).toEqual(["Forgot the photo; went with Dorrin", null, null]);
+  });
+});
+
 describe("evidence is refused", () => {
   test("on a day the schedule skips: Tuesday, for a Mon/Wed/Fri pact", async () => {
     const s = scenario();

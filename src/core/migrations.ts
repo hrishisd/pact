@@ -1087,4 +1087,9 @@ export const migrations: readonly Migration[] = [
   CREATE INDEX pact_owner ON pact (owner_account_id);
   `,
   },
+  // 41: a note with evidence
+  `
+  -- The owner's optional note with the photos, trimmed; NULL when there's none.
+  ALTER TABLE evidence ADD COLUMN note TEXT;
+  `,
 ];

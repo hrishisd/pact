@@ -1,8 +1,8 @@
 // The browser smoke test: one flow across screens, as two people in two
 // browsers. The owner invites a reviewer, creates a Camera pact and submits
-// evidence; the reviewer approves it; a day is Missed; the owner files an
-// excuse from the Missed row, sees it waiting and opens it; the reviewer
-// rejects it; the owner records a payment.
+// evidence with a note; the reviewer sees the note and approves it; a day is
+// Missed; the owner files an excuse from the Missed row, sees it waiting and
+// opens it; the reviewer rejects it; the owner records a payment.
 //
 // The server runs in development with PACT_DEV_CLOCK=1 (playwright.config.ts),
 // so `advance` moves its clock and runs the scheduler's tick; each browser's
@@ -94,6 +94,7 @@ test("an owner and a reviewer go from friends to a recorded payment", async ({ b
     const chooser = owner.waitForEvent("filechooser");
     await toDo.getByRole("button", { name: "Take photo" }).click();
     await (await chooser).setFiles({ name: "gym.png", mimeType: "image/png", buffer: PNG });
+    await toDo.getByRole("textbox", { name: "Note (optional)" }).fill("Went with Sam");
     await toDo.getByRole("button", { name: "Submit" }).click();
     await expect(owner.getByText("Waiting for approval", { exact: true })).toBeVisible();
     await expect(owner.getByRole("button", { name: /^Gym Photo/ })).toBeVisible();
@@ -103,6 +104,7 @@ test("an owner and a reviewer go from friends to a recorded payment", async ({ b
     await advance(11);
     await reviewer.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Review" }).click();
     await expect(reviewer.getByRole("article")).toContainText("Me at the gym");
+    await expect(reviewer.getByRole("article")).toContainText("“Went with Sam”");
     await reviewer.getByRole("button", { name: "Approve" }).click();
     await expect(reviewer.getByRole("heading", { name: "Nothing to review" })).toBeVisible();
   });

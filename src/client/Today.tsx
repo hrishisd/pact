@@ -21,6 +21,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type 
 import { API_PATHS, RUN_PACT_HEALTH_URL, type Json } from "../shared/api.ts";
 import {
   MAX_EVIDENCE_PHOTOS,
+  MAX_TEXT_CHARS,
   type AcceptExcuseRejectionResult,
   type AcceptMissRefusal,
   type AcceptVacationRejectionResult,
@@ -48,7 +49,7 @@ import {
 import { AnkiConnectionAlert, AnkiDeckMissing } from "./anki.tsx";
 import { AppleHealthConnectionAlert, useReloadOnReturn } from "./apple-health.tsx";
 import { BEDTIME_TEXT, inBedText } from "./bedtime-text.ts";
-import { api, failureText, uploadFailureText } from "./api.ts";
+import { api, failureText, TEXT_TOO_LONG_TEXT, uploadFailureText } from "./api.ts";
 import {
   ankiMissText,
   clockText,
@@ -1302,6 +1303,7 @@ function EvidenceForm({
   onSubmitted: () => void;
 }) {
   const camera = evidenceKind === "camera";
+  const [note, setNote] = useState("");
   const {
     busy,
     error,
@@ -1309,7 +1311,7 @@ function EvidenceForm({
     run: submit,
   } = useSend(
     async (photoBlobs: Blob[]) => {
-      const result = await api.submitEvidence(pactId, photoBlobs);
+      const result = await api.submitEvidence(pactId, photoBlobs, note);
       if (!result.ok) {
         return period && result.reason === "already-judged"
           ? `Today's photo was rejected. Make it up another day ${period === "every-2-weeks" ? "in these 2 weeks" : thisPeriod(period)}.`
@@ -1365,6 +1367,16 @@ function EvidenceForm({
               </button>
             )}
           </div>
+          <label className="field">
+            <span>Note (optional)</span>
+            <input
+              className="inp"
+              maxLength={MAX_TEXT_CHARS}
+              value={note}
+              placeholder="e.g. Forgot to take a photo at the gym; went with Sam"
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </label>
           <button className="btn primary" disabled={busy} onClick={() => submit(photos.map((photo) => photo.blob))}>
             {busy ? "Sending…" : "Submit"}
           </button>
@@ -1383,6 +1395,7 @@ const REFUSAL_TEXT: Record<SubmitEvidenceRefusal, string> = {
   "evidence-waiting": "Today's photo is already waiting for approval.",
   "already-approved": "Today's photo is already approved.",
   "already-judged": "Today is already marked as missed, so new photos won't count.",
+  "text-too-long": TEXT_TOO_LONG_TEXT,
 };
 
 /**

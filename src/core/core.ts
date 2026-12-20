@@ -431,9 +431,10 @@ export interface AccountView {
    * The owner submits photo evidence for the occurrence of `pactId` open now.
    * Accepted only while that occurrence is open when the server has received
    * every photo, so there's no backfilling. The pact's reviewers get a review
-   * item. A refusal writes nothing (photos already stored stay unused).
+   * item. `note` is optional; a blank one is none. A refusal writes nothing
+   * (photos already stored stay unused).
    */
-  submitEvidence(pactId: string, photos: Photo[]): Promise<SubmitEvidenceResult>;
+  submitEvidence(pactId: string, photos: Photo[], note?: string): Promise<SubmitEvidenceResult>;
   /**
    * The owner accepts a Missed occurrence of `pactId` (Take the L), dated
    * `occurrenceDate` ("YYYY-MM-DD" in the owner's timezone). It only takes
@@ -795,8 +796,8 @@ class Core implements PactCore {
       setDailySummary: (enabled) => this.#command(() => setDailySummary(this.#ctx, accountId, enabled)),
       savePushSubscription: (device) => this.#command(() => savePushSubscription(this.#ctx, accountId, device)),
       removePushSubscription: (endpoint) => this.#command(() => removePushSubscription(this.#ctx, accountId, endpoint)),
-      submitEvidence: (pactId, photos) =>
-        submitEvidence(this.#ctx, accountId, pactId, photos, this.#photoStore, (change) => this.#command(change)),
+      submitEvidence: (pactId, photos, note) =>
+        submitEvidence(this.#ctx, accountId, pactId, photos, note, this.#photoStore, (change) => this.#command(change)),
       acceptMiss: (pactId, occurrenceDate) =>
         this.#command(() => acceptMiss(this.#ctx, accountId, pactId, occurrenceDate)),
       fileExcuse: (pactId, excuse, photos) =>
