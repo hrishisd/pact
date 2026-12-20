@@ -97,7 +97,7 @@ _Avoid_: Passed, failed, success, failure, pending, Kept, Done, Approved
 ### Proof and review
 
 **Evidence**:
-Proof that an occurrence was Satisfied. It's either pulled automatically (e.g. sleep data) or submitted by the owner (e.g. a photo).
+Proof that an occurrence was Satisfied. It's either pulled automatically (e.g. sleep data) or submitted by the owner (e.g. a photo). Submitted evidence may carry the owner's note.
 _Avoid_: Proof, submission, check-in
 
 **Evidence kind**:

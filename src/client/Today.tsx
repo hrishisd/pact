@@ -1373,7 +1373,7 @@ function EvidenceForm({
               className="inp"
               maxLength={MAX_TEXT_CHARS}
               value={note}
-              placeholder="e.g. Went with Dorrin, forgot to take a photo there"
+              placeholder="e.g. Forgot to take a photo at the gym; went with Sam"
               onChange={(e) => setNote(e.target.value)}
             />
           </label>
