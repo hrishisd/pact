@@ -24,7 +24,7 @@ afterEach(() => {
 test("a command the user sends forgets what the screens loaded, refused or not", async () => {
   const sends = [
     () => api.decide("item", { kind: "approve" }),
-    () => api.submitEvidence("gym", [new Blob(["photo"])]),
+    () => api.submitEvidence("gym", [new Blob(["photo"])], ""),
     () => api.deletePact("gym"),
   ];
   for (const send of sends) {

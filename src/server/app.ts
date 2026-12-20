@@ -29,6 +29,7 @@ import {
   DEV_SIGN_IN_PATH,
   type DevAdvanceRequest,
   EVIDENCE_PHOTO_FIELD,
+  EVIDENCE_NOTE_FIELD,
   EXCUSE_FROM_FIELD,
   EXCUSE_REASON_FIELD,
   EXCUSE_TO_FIELD,
@@ -667,8 +668,12 @@ export function createApp({
   // must be over the cap, or there are too many.
   postPhotos(API_PATHS.evidence(":id"), MAX_EVIDENCE_PHOTOS, (c) =>
     receivePhotos(c, "evidence", {
-      parse: () => ({}),
-      send: (_fields, photos): Promise<SubmitEvidenceResponse> => account(c).submitEvidence(c.req.param("id"), photos),
+      parse: (form) => {
+        const note = form[EVIDENCE_NOTE_FIELD];
+        return note === undefined || typeof note === "string" ? { note } : null;
+      },
+      send: ({ note }, photos): Promise<SubmitEvidenceResponse> =>
+        account(c).submitEvidence(c.req.param("id"), photos, note),
       id: "evidenceId",
     }),
   );

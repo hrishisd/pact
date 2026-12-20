@@ -652,7 +652,9 @@ export type SubmitEvidenceRefusal =
    * final. On Weekly count, today's evidence was rejected: the week can be
    * made up on another day.
    */
-  | "already-judged";
+  | "already-judged"
+  /** The note is over MAX_TEXT_CHARS. */
+  | "text-too-long";
 
 export type SubmitEvidenceResult = { ok: true; evidenceId: string } | { ok: false; reason: SubmitEvidenceRefusal };
 
@@ -743,6 +745,8 @@ export interface EvidenceView {
   description: string;
   /** In the order taken; each is served at the photo path. */
   photoIds: string[];
+  /** The owner's note with the photos, if they wrote one. */
+  note: string | null;
   /** When the server received its last photo. */
   submittedAt: Date;
 }

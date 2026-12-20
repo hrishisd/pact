@@ -88,6 +88,17 @@ describe("the owner's text", () => {
     expect(await owner.requestEnd(gym, atCap)).toMatchObject({ ok: true });
   });
 
+  test("an evidence note over the cap is refused, before any photo is stored; at the cap it's accepted", async () => {
+    const s = scenario();
+    const { owner, createPact } = await ownerWithReviewers(s);
+    const gym = await createPact("Gym", MON_WED_FRI);
+    s.setClockTo("Mon 18:00");
+
+    expect(await owner.submitEvidence(gym, [photo()], overCap)).toEqual(TOO_LONG);
+    expect(s.photoStore.photoIds).toEqual([]);
+    expect(await owner.submitEvidence(gym, [photo()], atCap)).toMatchObject({ ok: true });
+  });
+
   test("a payment's note over the cap is refused", async () => {
     const s = scenario();
     const { owner, sam, createPact } = await ownerWithReviewers(s);

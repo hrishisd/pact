@@ -290,7 +290,7 @@ function FromOwner({ item }: { item: Json<ReviewItem> }) {
   );
 }
 
-/** An Evidence item: the pact's description of what counts and the photos. */
+/** An Evidence item: the pact's description of what counts, the photos and the owner's note. */
 function EvidenceItem({ item, timezone, onDecided, onAsk }: ItemProps & { item: EvidenceReviewItem }) {
   return (
     <>
@@ -310,6 +310,7 @@ function EvidenceItem({ item, timezone, onDecided, onAsk }: ItemProps & { item: 
           <span>{item.description}</span>
         </div>
         <PhotoLinks photoIds={item.photoIds} />
+        {item.note !== null && <span className="quote">“{item.note}”</span>}
       </article>
       <Thread thread={item.thread} viewer="reviewer" timezone={timezone} />
       <Decision

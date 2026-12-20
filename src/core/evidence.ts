@@ -63,15 +63,18 @@ import {
   type ReviewStateRow,
 } from "./requests.ts";
 import { settle } from "./settle.ts";
+import { textTooLong } from "./text-limits.ts";
 
 export async function submitEvidence(
   ctx: CoreContext,
   accountId: AccountId,
   pactId: string,
   photos: Photo[],
+  note: string | undefined,
   photoStore: PhotoStore,
   command: Command,
 ): Promise<SubmitEvidenceResult> {
+  if (textTooLong(note)) return { ok: false, reason: "text-too-long" };
   const { timezone, name: ownerName } = accountRow(ctx, accountId);
   // Refuse cheaply before storing anything, then check again at the time
   // the server received the photos, in the transaction that writes.
@@ -88,8 +91,8 @@ export async function submitEvidence(
       .run(pactId, occurrence.date);
     const evidenceId = ctx.newId();
     ctx.db
-      .prepare(`INSERT INTO evidence (id, pact_id, occurrence_date, day, submitted_at) VALUES (?, ?, ?, ?, ?)`)
-      .run(evidenceId, pactId, occurrence.date, day, submittedAt.toISOString());
+      .prepare(`INSERT INTO evidence (id, pact_id, occurrence_date, day, note, submitted_at) VALUES (?, ?, ?, ?, ?, ?)`)
+      .run(evidenceId, pactId, occurrence.date, day, note?.trim() || null, submittedAt.toISOString());
     stored.forEach(({ photoId, receivedAt }, position) => {
       ctx.db
         .prepare(`INSERT INTO evidence_photo (evidence_id, position, photo_id, received_at) VALUES (?, ?, ?, ?)`)
@@ -135,7 +138,7 @@ export function acceptMiss(
 export function evidencePage(ctx: CoreContext, accountId: AccountId, evidenceId: string): EvidenceResult {
   const row = ctx.one<ReviewStateRow & EvidenceViewRow & Pick<RequestRow, "withdrawn_at" | "withdrawn_reason">>(
     `SELECT evidence.id, evidence.pact_id, pact.name AS pact_name, evidence.occurrence_date, evidence.day,
-              evidence.submitted_at, evidence.withdrawn_at, evidence.withdrawn_reason, ${reviewStateColumns("evidence")}
+              evidence.note, evidence.submitted_at, evidence.withdrawn_at, evidence.withdrawn_reason, ${reviewStateColumns("evidence")}
        FROM evidence
        JOIN pact ON pact.id = evidence.pact_id
        LEFT JOIN account AS reviewer ON reviewer.id = evidence.decided_by_account_id
@@ -165,6 +168,7 @@ export interface EvidenceViewRow {
   pact_name: string;
   occurrence_date: LocalDate;
   day: LocalDate;
+  note: string | null;
   submitted_at: string;
 }
 
@@ -201,6 +205,7 @@ export function evidenceView(
     occurrenceDate: row.day,
     description: terms.description,
     photoIds: evidencePhotoIds(ctx, row.id),
+    note: row.note,
     submittedAt: new Date(row.submitted_at),
   };
 }
@@ -209,7 +214,7 @@ export function evidenceView(
 function evidenceToReview(ctx: CoreContext, reviewerId: AccountId): QueuedItem[] {
   const rows = ctx.all<EvidenceViewRow & { owner_name: string; on_periods: 0 | 1 }>(
     `SELECT evidence.id, evidence.pact_id, pact.name AS pact_name, owner.name AS owner_name,
-              evidence.submitted_at, evidence.occurrence_date, evidence.day, ${PERIOD_PACT} AS on_periods
+              evidence.note, evidence.submitted_at, evidence.occurrence_date, evidence.day, ${PERIOD_PACT} AS on_periods
        FROM evidence
        JOIN pact ON pact.id = evidence.pact_id
        JOIN account AS owner ON owner.id = pact.owner_account_id

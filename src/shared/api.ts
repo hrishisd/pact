@@ -301,6 +301,9 @@ export const MAX_PHOTO_BYTES = 1024 * 1024;
 /** The multipart field each photo of some evidence, or a payment's screenshot, is sent in. */
 export const EVIDENCE_PHOTO_FIELD = "photo";
 
+/** The evidence form's optional note field. */
+export const EVIDENCE_NOTE_FIELD = "note";
+
 /** The payment form's field for the amount paid, in US cents, as decimal digits (e.g. "1000" for $10). */
 export const PAYMENT_AMOUNT_FIELD = "amountCents";
 
@@ -409,7 +412,7 @@ export type PactResponse = Json<PactResult>;
 
 /**
  * POST /api/pacts/:id/evidence: multipart form data with one `photo` file
- * per photo, in the order taken. A photo over MAX_PHOTO_BYTES is a 400
+ * per photo, in the order taken, and an optional EVIDENCE_NOTE_FIELD. A photo over MAX_PHOTO_BYTES is a 400
  * "photo-too-large"; a `photo` field that isn't a file, or a type outside
  * PHOTO_CONTENT_TYPES, is a 400 "invalid-request". The core's refusals,
  * "no-photos" and "too-many-photos" included, are 200s.

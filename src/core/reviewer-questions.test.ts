@@ -175,6 +175,7 @@ describe("what can be asked and replied", () => {
         occurrenceDate: s.date("Mon"),
         description: "A photo of Gym",
         photoIds: s.photoStore.photoIds,
+        note: null,
         submittedAt: s.at("Mon 18:00"),
         state: { kind: "waiting" },
         reviewerNames: ["reviewer", "second"],
