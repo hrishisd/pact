@@ -309,8 +309,8 @@ function EvidenceItem({ item, timezone, onDecided, onAsk }: ItemProps & { item: 
           <span className="label">The photo should show</span>
           <span>{item.description}</span>
         </div>
-        <PhotoLinks photoIds={item.photoIds} />
         {item.note !== null && <span className="quote">“{item.note}”</span>}
+        <PhotoLinks photoIds={item.photoIds} />
       </article>
       <Thread thread={item.thread} viewer="reviewer" timezone={timezone} />
       <Decision

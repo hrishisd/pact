@@ -28,8 +28,8 @@ import {
   DEV_ADVANCE_PATH,
   DEV_SIGN_IN_PATH,
   type DevAdvanceRequest,
-  EVIDENCE_PHOTO_FIELD,
   EVIDENCE_NOTE_FIELD,
+  EVIDENCE_PHOTO_FIELD,
   EXCUSE_FROM_FIELD,
   EXCUSE_REASON_FIELD,
   EXCUSE_TO_FIELD,
@@ -670,7 +670,8 @@ export function createApp({
     receivePhotos(c, "evidence", {
       parse: (form) => {
         const note = form[EVIDENCE_NOTE_FIELD];
-        return note === undefined || typeof note === "string" ? { note } : null;
+        if (note !== undefined && typeof note !== "string") return null;
+        return { note };
       },
       send: ({ note }, photos): Promise<SubmitEvidenceResponse> =>
         account(c).submitEvidence(c.req.param("id"), photos, note),

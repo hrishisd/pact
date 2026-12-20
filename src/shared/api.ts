@@ -412,10 +412,11 @@ export type PactResponse = Json<PactResult>;
 
 /**
  * POST /api/pacts/:id/evidence: multipart form data with one `photo` file
- * per photo, in the order taken, and an optional EVIDENCE_NOTE_FIELD. A photo over MAX_PHOTO_BYTES is a 400
- * "photo-too-large"; a `photo` field that isn't a file, or a type outside
- * PHOTO_CONTENT_TYPES, or a note that's a file, is a 400 "invalid-request". The core's refusals,
- * "no-photos" and "too-many-photos" included, are 200s.
+ * per photo, in the order taken, and an optional EVIDENCE_NOTE_FIELD. A
+ * photo over MAX_PHOTO_BYTES is a 400 "photo-too-large"; a `photo` field
+ * that isn't a file, a type outside PHOTO_CONTENT_TYPES, or a note that's a
+ * file is a 400 "invalid-request". The core's refusals, "no-photos" and
+ * "too-many-photos" included, are 200s.
  */
 export type SubmitEvidenceResponse = Json<SubmitEvidenceResult>;
 

@@ -5,8 +5,8 @@ import {
   API_PATHS,
   AUTH_BASE_PATH,
   AUTH_ERROR_PATH,
-  EVIDENCE_PHOTO_FIELD,
   EVIDENCE_NOTE_FIELD,
+  EVIDENCE_PHOTO_FIELD,
   EXCUSE_FROM_FIELD,
   EXCUSE_REASON_FIELD,
   EXCUSE_TO_FIELD,
@@ -283,7 +283,7 @@ export const api = {
   /** `photos` are already shrunk (photos.ts), in the order taken. */
   submitEvidence: (pactId: string, photos: Blob[], note: string) => {
     const form = new FormData();
-    if (note.trim() !== "") form.append(EVIDENCE_NOTE_FIELD, note);
+    form.append(EVIDENCE_NOTE_FIELD, note);
     photos.forEach((photo, i) => form.append(EVIDENCE_PHOTO_FIELD, photo, `photo-${i + 1}.jpg`));
     return postForm<SubmitEvidenceResponse>(API_PATHS.evidence(encodeURIComponent(pactId)), form);
   },
