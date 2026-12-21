@@ -191,6 +191,15 @@ export interface NewPact {
   reviewerIds: AccountId[];
 }
 
+/** A pact to create, with the id its sender made for it. */
+export interface PactToCreate extends NewPact {
+  /**
+   * Optional: a UUID the pact is to have. Sending the same id again, as after
+   * a lost answer, makes no second pact. Left out, the core makes one.
+   */
+  id?: string;
+}
+
 export type CreatePactRefusal =
   /** An Oura Ring pact needs the owner's Oura connection first. */
   | "oura-not-connected"
@@ -1490,6 +1499,8 @@ export interface LedgerSummary {
 
 /** A payment the owner made to a recipient outside the app, to record with its screenshot. */
 export interface NewPayment {
+  /** Optional: a UUID the payment is to have, as for a pact (`PactToCreate.id`). */
+  id?: string;
   /** One of the owner's recipients. */
   recipientId: string;
   /** In US cents: a positive whole number. */

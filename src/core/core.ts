@@ -55,6 +55,7 @@ import type {
   NewExcuse,
   NewPact,
   NewPayment,
+  PactToCreate,
   NewRecipient,
   NotificationSetting,
   NotificationSettingState,
@@ -284,8 +285,12 @@ export interface AccountView {
   addRecipient(recipient: NewRecipient): Promise<AddRecipientResult>;
   /** This owner's saved recipients, sorted by name. */
   recipients(): Recipient[];
-  /** Makes a pact, Active at once. A refusal writes nothing. */
-  createPact(pact: NewPact): Promise<CreatePactResult>;
+  /**
+   * Makes a pact, Active at once. A refusal writes nothing. Sent again with
+   * the id of a pact this account has, it answers ok with that id and writes
+   * nothing, whatever its terms are now.
+   */
+  createPact(pact: PactToCreate): Promise<CreatePactResult>;
   /**
    * Changes a pact in its edit window. Same rules as `createPact`, as of when
    * the pact was created, and the evidence kind can't change. It doesn't
@@ -578,7 +583,8 @@ export interface AccountView {
    * owner's pacts with that recipient, and each of them gets a review item.
    * Refused if it's more than owed less payments already awaiting approval,
    * so the ledger never goes below zero. A refusal writes nothing (a
-   * screenshot already stored stays unused).
+   * screenshot already stored stays unused). Sent again with the id of a
+   * payment this account recorded, it answers ok with that id and does nothing.
    */
   recordPayment(payment: NewPayment, screenshot: Photo | null): Promise<RecordPaymentResult>;
   /** One ledger per recipient this owner's pacts name, sorted by name. */

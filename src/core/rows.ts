@@ -126,6 +126,30 @@ export function ownPact(ctx: CoreContext, ownerId: AccountId, pactId: string): P
   return ctx.one<PactRow>(`SELECT * FROM pact WHERE id = ? AND owner_account_id = ?`, pactId, ownerId);
 }
 
+/**
+ * Whether `ownerId` has a `table` row with `id`, the id sent for a new one:
+ * the command already ran and its answer was lost. Throws when anything else
+ * has the id: random ones never meet, and a review item is looked up by its id
+ * alone, whatever its kind.
+ */
+export function alreadySent(
+  ctx: CoreContext,
+  table: "pact" | "payment",
+  ownerId: AccountId,
+  id: string | undefined,
+): id is string {
+  if (id === undefined) return false;
+  if (ctx.one(`SELECT 1 FROM ${table} WHERE id = ? AND owner_account_id = ?`, id, ownerId)) return true;
+  const taken = ctx.one(
+    `SELECT 1 FROM (SELECT id FROM pact UNION ALL SELECT id FROM payment UNION ALL SELECT id FROM evidence
+                    UNION ALL SELECT id FROM excuse UNION ALL SELECT id FROM change_request UNION ALL SELECT id FROM vacation)
+     WHERE id = ?`,
+    id,
+  );
+  if (taken) throw new Error(`the id sent for a new ${table} is in use: ${id}`);
+  return false;
+}
+
 /** The terms the pact's occurrence dated `date` follows: those in force when it opened. */
 export function termsOn(ctx: CoreContext, pactId: string, date: LocalDate): DatedTerms {
   const columns = `description, schedule, in_bed_by, due_by, penalty_cents, recipient_id, anki_deck_id`;

@@ -40,6 +40,7 @@ import {
   OURA_RESULT_PARAM,
   type OuraResult,
   PAYMENT_AMOUNT_FIELD,
+  PAYMENT_ID_FIELD,
   PAYMENT_NOTE_FIELD,
   PHOTO_CONTENT_TYPES,
   type AcceptExcuseRejectionResponse,
@@ -77,6 +78,7 @@ import {
   type CreatePactRequest,
   type CreatePactResponse,
   type DeletePactResponse,
+  type EditPactRequest,
   type EditPactResponse,
   type ExcuseOptionsResponse,
   type FileVacationRequest,
@@ -136,7 +138,19 @@ import { INVITE_REQUIRED_CODE, isInviteRequired, type Auth } from "./auth.ts";
 import { readUpload, REFUSED_TEXT, UNKNOWN_KEY_TEXT, uploadText } from "./apple-health.ts";
 import { connections } from "./connections.ts";
 import { inviteRequiredPage, signInFailedPage } from "./pages.ts";
-import { arrayOf, boolean, number, object, oneOf, optional, string, union, type Fields, type Parser } from "./parse.ts";
+import {
+  arrayOf,
+  boolean,
+  number,
+  object,
+  oneOf,
+  optional,
+  string,
+  union,
+  uuid,
+  type Fields,
+  type Parser,
+} from "./parse.ts";
 
 export interface AppOptions {
   core: PactCore;
@@ -590,7 +604,7 @@ export function createApp({
   app.get(API_PATHS.pacts, (c) => c.json<PactsResponse>(json(account(c).pacts())));
 
   app.post(API_PATHS.pacts, async (c) => {
-    const pact = await readJson(c, parseNewPact);
+    const pact = await readJson(c, parseCreatePact);
     if (!pact) return apiError(c, 400, "invalid-request");
     return c.json<CreatePactResponse>(await account(c).createPact(pact));
   });
@@ -611,7 +625,7 @@ export function createApp({
   app.get(API_PATHS.pact(":id"), (c) => c.json<PactResponse>(json(account(c).pact(c.req.param("id")))));
 
   app.put(API_PATHS.pact(":id"), async (c) => {
-    const pact = await readJson(c, parseNewPact);
+    const pact = await readJson(c, parseEditPact);
     if (!pact) return apiError(c, 400, "invalid-request");
     return c.json<EditPactResponse>(await account(c).editPact(c.req.param("id"), pact));
   });
@@ -687,12 +701,14 @@ export function createApp({
   postPhotos(API_PATHS.payments(":id"), 1, (c) =>
     receivePhotos(c, "payment", {
       parse: (form, photoCount): RecordPaymentRequest | null => {
+        const id = optional(uuid)(form[PAYMENT_ID_FIELD]);
         const amount = form[PAYMENT_AMOUNT_FIELD];
         const note = form[PAYMENT_NOTE_FIELD];
+        if (id === null) return null;
         if (typeof amount !== "string" || !/^-?\d+(\.\d+)?$/.test(amount)) return null;
         if (note !== undefined && typeof note !== "string") return null;
         if (photoCount > 1) return null;
-        return { amountCents: Number(amount), ...(note !== undefined && { note }) };
+        return { ...(id !== undefined && { id }), amountCents: Number(amount), ...(note !== undefined && { note }) };
       },
       send: (fields, [screenshot]): Promise<RecordPaymentResponse> =>
         account(c).recordPayment({ recipientId: c.req.param("id"), ...fields }, screenshot ?? null),
@@ -953,7 +969,10 @@ const PACT_TERMS: Fields<ChangeTerms> = {
   reminders: optional(arrayOf(string)),
 };
 
-const parseNewPact = object<CreatePactRequest>({ evidenceKind: oneOf(EVIDENCE_KINDS), ...PACT_TERMS });
+const NEW_PACT: Fields<EditPactRequest> = { evidenceKind: oneOf(EVIDENCE_KINDS), ...PACT_TERMS };
+/** `id` may be left out: the app sends one, but one opened before it did stays open across a deploy. */
+const parseCreatePact = object<CreatePactRequest>({ id: optional(uuid), ...NEW_PACT });
+const parseEditPact = object<EditPactRequest>(NEW_PACT);
 const parsePactChange = object<ChangePactRequest>({
   ...PACT_TERMS,
   loaded: object(PACT_TERMS),

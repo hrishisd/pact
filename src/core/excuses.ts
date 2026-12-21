@@ -320,6 +320,11 @@ function excusePreview(
 function excuseSkipReason(ctx: CoreContext, pactId: string, day: ExcuseDay, now: Date): ExcuseSkipReason | null {
   const reason = skipReason(day.status, now);
   if (reason !== null) return reason;
+  // Its bill was made while the excuse's photos were being stored: the window had closed by then, and it can't be excused.
+  if (
+    ctx.one(`SELECT 1 FROM penalty WHERE pact_id = ? AND occurrence_date = ? AND bill_id IS NOT NULL`, pactId, day.date)
+  )
+    return "window-closed";
   const vacationWaiting = coversOn(ctx, pactId, day.date).some((c) => c.kind === "vacation" && c.state === "waiting");
   return vacationWaiting ? "on-waiting-vacation" : null;
 }

@@ -1,7 +1,10 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { CreatePact } from "./CreatePact.tsx";
+import type { CreatePactResponse } from "../shared/api.ts";
 import { answers, renderWithUser, stubApi } from "./testing/render.tsx";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
 /** No Apple Health connection; the timezone is for its setup step. */
 const appleHealth = { appleHealthConnected: false, timezone: "America/New_York" };
@@ -92,6 +95,44 @@ test("a pact that's created keeps Create pact disabled while the page goes to it
 
   expect(onCreated).toHaveBeenCalledWith("gym", "Gym");
   expect((create as HTMLButtonElement).disabled).toBe(true);
+});
+
+test("Create pact tapped again after no answer sends the same id, and a changed pact a new one", async () => {
+  const noAnswer = new Error("no answer");
+  const spies = stubApi({
+    friends: answers([{ id: "ana", name: "Ana" }]),
+    recipients: answers([{ id: "sam", name: "Sam" }]),
+    firstOccurrence: answers({ ok: true, firstOccurrence: { date: "2026-01-05", dueAt: "2026-01-06T05:00:00Z" } }),
+    createPact: answers<CreatePactResponse>(noAnswer, noAnswer, { ok: true, pactId: "gym" }),
+  });
+  const { user } = renderWithUser(
+    <CreatePact connections={noConnections} onCancel={vi.fn()} onCreated={vi.fn()} onInvite={vi.fn()} />,
+  );
+  const tap = (name: string) => user.click(screen.getByRole("button", { name }));
+  await user.click(screen.getByRole("button", { name: /^Camera/ }));
+  await user.type(screen.getByLabelText(/^Name/), "Gym");
+  await user.type(screen.getByLabelText(/^What will your photo show/), "Me at the gym");
+  await tap("Next");
+  await tap("Every day");
+  await tap("Next");
+  await user.type(screen.getByLabelText(/^Penalty per miss/), "5");
+  await tap("Next");
+  await user.click(await screen.findByRole("checkbox", { name: "Ana" }));
+  await tap("Next");
+  await tap("Next");
+  await tap("Create pact");
+  await tap("Create pact");
+  // Back to the Penalty step, for another amount.
+  for (let back = 0; back < 3; back++) await tap("Back");
+  await user.type(screen.getByLabelText(/^Penalty per miss/), "0");
+  for (let next = 0; next < 3; next++) await tap("Next");
+  await tap("Create pact");
+
+  const [first, again, changed] = spies.createPact.mock.calls.map(([pact]) => pact);
+  expect(first!.id).toMatch(UUID);
+  expect(again).toEqual(first);
+  expect(changed).toEqual({ ...first, id: expect.stringMatching(UUID), penaltyCents: 5000 });
+  expect(changed!.id).not.toBe(first!.id);
 });
 
 describe("Once a month on the Schedule step", () => {

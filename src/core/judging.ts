@@ -1,6 +1,6 @@
-// Judging's helpers for `settle`: how long a running check of AnkiWeb can
-// hold judging, the Missed push, and what decided an Anki day. Ending pacts is
-// `ending.ts`.
+// Judging's helpers for `settle`: how long a running check of AnkiWeb, or
+// evidence still being stored, can hold judging, the Missed push, and what
+// decided an Anki day. Ending pacts is `ending.ts`.
 
 import { APP_PATHS } from "../shared/api.ts";
 import { formatDate, money, periodName } from "../shared/format.ts";
@@ -24,6 +24,20 @@ export const ANKI_CHECK_HOLDS_JUDGING_MS = 3 * 60 * 1000;
  * (`ctx.ankiChecksRunning`).
  */
 export type AnkiChecksRunning = ReadonlyMap<AccountId, ReadonlySet<{ startedAt: number }>>;
+
+/**
+ * How long evidence still being stored can hold judging its occurrence, from
+ * when it came: the photo store gives up on a photo after 30 seconds
+ * (`r2PhotoStore`), and evidence's photos are stored at once, plus a margin.
+ */
+export const EVIDENCE_HOLDS_JUDGING_MS = 2 * 60 * 1000;
+
+/** Evidence that came at `receivedAt` for the pact's occurrence dated `date`, while its photos are stored. */
+export interface EvidenceBeingStored {
+  pactId: string;
+  date: LocalDate;
+  receivedAt: Date;
+}
 
 /** Tells the owner the occurrence is Missed, with what it costs; `settle` decides when. */
 export function enqueueMissed(ctx: CoreContext, pactId: string, date: LocalDate): void {

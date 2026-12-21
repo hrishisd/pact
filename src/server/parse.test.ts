@@ -3,7 +3,7 @@
 // compiling when it no longer matches the type it reads.
 
 import { describe, expect, test } from "vitest";
-import { arrayOf, boolean, number, object, oneOf, optional, string, union, type Fields } from "./parse.ts";
+import { arrayOf, boolean, number, object, oneOf, optional, string, union, uuid, type Fields } from "./parse.ts";
 
 describe("primitives", () => {
   test("each reads only its own type, and never null", () => {
@@ -27,6 +27,14 @@ describe("primitives", () => {
     expect(number(JSON.parse("-1e400"))).toBeNull();
     expect(number(Number.NaN)).toBeNull();
   });
+});
+
+test("a UUID is read in lower case only", () => {
+  const id = "3f0c2a52-6d0e-4b7f-9a55-0d6f1c2b3a4e";
+  expect(uuid(id)).toBe(id);
+  for (const value of [id.toUpperCase(), id.slice(1), `${id}0`, `${id}\n`, "", 7, null, undefined]) {
+    expect(uuid(value)).toBeNull();
+  }
 });
 
 describe("oneOf", () => {

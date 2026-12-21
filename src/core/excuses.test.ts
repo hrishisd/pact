@@ -952,3 +952,30 @@ describe("a change that removes a covered day", () => {
     expect(reviewer.reviewQueue()).toEqual([]);
   });
 });
+
+describe("a penalty billed while an excuse's photo is being stored", () => {
+  test("its day is closed to the excuse, as when its window has closed", async () => {
+    const { s, owner, reviewer, gym } = await gymDueAtSix();
+    await s.advanceTo("Wed 17:59");
+    const release = s.photoStore.hold();
+    const alone = owner.fileExcuse(gym, sick(s.date("Mon")), [photo()]);
+    const withTuesday = owner.fileExcuse(gym, sick(s.date("Mon"), s.date("Tue")), [photo()]);
+    await s.advanceTo("Wed 18:00");
+    expect(owner.ledgers()[0]!.billDue).toMatchObject({ amountCents: 500 });
+    release();
+
+    expect(await alone).toEqual({ ok: false, reason: "nothing-to-excuse" });
+    const { excuseId } = ok(await withTuesday);
+    ok(await reviewer.decide(excuseId, { kind: "approve" }));
+    expect(statusOn(owner, gym, s.date("Mon"))).toBe("missed");
+    expect(statusOn(owner, gym, s.date("Tue"))).toBe("excused");
+  });
+});
+
+/** An every-day $5 Gym pact due at 18:00: Monday's excuse window closes as Wednesday's bills are made. */
+async function gymDueAtSix() {
+  const s = scenario();
+  const setup = await ownerWithReviewers(s);
+  const gym = await setup.createPact("Gym", EVERY_DAY, { dates: { dueBy: "18:00" } });
+  return { s, ...setup, gym };
+}

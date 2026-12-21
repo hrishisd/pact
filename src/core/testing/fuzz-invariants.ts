@@ -567,6 +567,11 @@ export class Checks {
     }
   }
 
+  /** A command sent again with the same id answers the same and changes nothing. */
+  changedNothing(call: string, before: object, after: object): void {
+    if (!same(before, after)) fail("sent-again-changes-nothing", `${call}: ${show(before)} became ${show(after)}`);
+  }
+
   /** An excuse never covers a day that was Satisfied. */
   excusedNoSatisfiedDay(who: AccountHandle, before: PactTerms, result: FileExcuseResult): void {
     if (!result.ok) return;

@@ -13,6 +13,10 @@ export const boolean: Parser<boolean> = (value) => (typeof value === "boolean" ?
 /** A finite number: JSON reads 1e400 as Infinity, which no client sends and JSON can't write back out. */
 export const number: Parser<number> = (value) => (typeof value === "number" && Number.isFinite(value) ? value : null);
 
+/** A UUID in lower case, so one id has one spelling. */
+export const uuid: Parser<string> = (value) =>
+  typeof value === "string" && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(value) ? value : null;
+
 /** One of `list`'s members. */
 export function oneOf<T>(list: readonly T[]): Parser<T> {
   const members: readonly unknown[] = list;

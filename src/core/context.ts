@@ -1,9 +1,10 @@
 // What the core's parts share: the database, the one clock, ids, the log,
-// the outbox and the checks of AnkiWeb still running. `Core` makes one and hands it to each part.
+// the outbox, the checks of AnkiWeb still running and the evidence being
+// stored. `Core` makes one and hands it to each part.
 
 import type { Statement } from "better-sqlite3";
 import type { Db } from "./db.ts";
-import type { AnkiChecksRunning } from "./judging.ts";
+import type { AnkiChecksRunning, EvidenceBeingStored } from "./judging.ts";
 import type { Clock, NotificationKind, NotificationOf } from "./ports.ts";
 
 export interface CoreContext {
@@ -19,6 +20,12 @@ export interface CoreContext {
    * which only it changes. Judging reads it here (`occurrenceFacts`).
    */
   readonly ankiChecksRunning: AnkiChecksRunning;
+  /**
+   * The evidence whose photos are being stored now: `submitEvidence` adds and
+   * removes it, and it holds judging (`evidenceHolds`). In memory: storing
+   * doesn't outlive the process.
+   */
+  readonly evidenceBeingStored: Set<EvidenceBeingStored>;
   /** The first row `sql` reads with `params`, or undefined when there's none. */
   one<T>(sql: string, ...params: unknown[]): T | undefined;
   /** Every row `sql` reads with `params`. */
@@ -38,6 +45,7 @@ export function createContext(
   };
   return {
     ...parts,
+    evidenceBeingStored: new Set(),
     one: <T>(sql: string, ...params: unknown[]) => prepared(sql).get(...params) as T | undefined,
     all: <T>(sql: string, ...params: unknown[]) => prepared(sql).all(...params) as T[],
   };

@@ -40,7 +40,15 @@ import { settingIsOff, tellAll } from "./outbox.ts";
 import { EXCUSE_WINDOW_MS } from "./pact-rules.ts";
 import type { Photo, PhotoStore } from "./ports.ts";
 import { textTooLong } from "./text-limits.ts";
-import { accountName, accountRow, byName, friendsSortedByName, mergeByTime, recipientName } from "./rows.ts";
+import {
+  accountName,
+  accountRow,
+  alreadySent,
+  byName,
+  friendsSortedByName,
+  mergeByTime,
+  recipientName,
+} from "./rows.ts";
 import {
   decisionDetails,
   recordDecision,
@@ -99,16 +107,19 @@ export async function recordPayment(
 ): Promise<RecordPaymentResult> {
   const { name: ownerName } = accountRow(ctx, accountId);
   // Refuse cheaply before storing anything, then check again in the
-  // transaction that writes, as another payment may have come first.
+  // transaction that writes, as another payment (or this one, sent twice) may
+  // have come first.
+  if (alreadySent(ctx, "payment", accountId, payment.id)) return { ok: true, paymentId: payment.id };
   const early = paymentAcceptance(ctx, accountId, payment);
   if (!early.ok) return early;
   if (screenshot === null) return { ok: false, reason: "no-screenshot" };
   const { photoId } = await photoStore.store(screenshot);
   return command((): RecordPaymentResult => {
+    if (alreadySent(ctx, "payment", accountId, payment.id)) return { ok: true, paymentId: payment.id };
     const acceptance = paymentAcceptance(ctx, accountId, payment);
     if (!acceptance.ok) return acceptance;
     const note = payment.note?.trim() ?? "";
-    const paymentId = ctx.newId();
+    const paymentId = payment.id ?? ctx.newId();
     ctx.db
       .prepare(
         `INSERT INTO payment (id, owner_account_id, recipient_id, amount_cents, note, photo_id, recorded_at)
