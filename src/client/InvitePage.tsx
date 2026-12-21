@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import type { AcceptInviteResponse, InviteLookupResponse, MeResponse } from "../shared/api.ts";
 import type { InviteUnusableReason, Refusal } from "../shared/types.ts";
 import { api, failureText, signInWithInvite } from "./api.ts";
-import { GoogleIcon } from "./icons.tsx";
+import { GoogleSignIn } from "./google-sign-in.tsx";
 import { initial } from "./format.ts";
 import { Centered, useSend } from "./ui.tsx";
 
@@ -28,7 +28,6 @@ export function InvitePage({
   onDone: () => void;
 }) {
   const [state, setState] = useState<State>({ kind: "loading" });
-  const [signingIn, setSigningIn] = useState(false);
   // Google sign-in that went wrong comes back here with ?error=<code>.
   const [signInFailed] = useState(() => new URLSearchParams(window.location.search).has("error"));
 
@@ -131,18 +130,10 @@ export function InvitePage({
             </div>
           ) : (
             <div className="stack">
-              {signInFailed && <p className="error">Sign-in didn't work. Try again.</p>}
-              <button
-                className="btn block google"
-                disabled={signingIn}
-                onClick={() => {
-                  setSigningIn(true);
-                  signInWithInvite(token).catch(() => setSigningIn(false));
-                }}
-              >
-                <GoogleIcon />
-                Sign in with Google
-              </button>
+              <GoogleSignIn
+                signIn={() => signInWithInvite(token)}
+                earlierError={signInFailed ? "Sign-in didn't work. Try again." : null}
+              />
               <p className="muted small">Then you can accept.</p>
             </div>
           )}

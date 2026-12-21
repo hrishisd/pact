@@ -250,6 +250,10 @@ The five kinds are evidence, excuses, vacations, payments and change requests.
 - Everything that is not an occurrence follows the current timezone at once: reminders' times, bills, the 09:00 pushes and the daily summary, and what today is on screens and for vacations. Test: `timezone.test.ts`, "a timezone change and the owner's days".
 - Every account has a timezone. A new account gets its browser's timezone at sign-up: the client sends it through Google's redirect in the OAuth state (`TIMEZONE_SIGN_IN_KEY`, `src/shared/api.ts`), and `signIn` stores its canonical name (`accounts.ts`). A sign-in with no timezone, or one `Intl` does not accept, gets UTC; it is never refused. Signing in again leaves the timezone alone. The person sees it and can change it in Profile. There is no "Is this your timezone?" screen: this differs from story 2 in `.scratch/pact-v0/spec.md` (ticket 22). Migration 30 gave UTC to accounts made before this that never confirmed one. Test: `sign-in.test.ts`.
 
+## Signing in and out
+
+- A sign-in or sign-out that fails says so ("Couldn't sign in.", "Couldn't sign out.", and whether it's the connection or our side), and its button works again; a failed sign-out stays signed in. Coming Back from Google's page, the sign-in button works again (`GoogleSignIn`, `src/client/google-sign-in.tsx`; `authCall`, `src/client/api.ts`). Test: `signing-in.test.tsx`.
+
 ## Loading screens
 
 - A tab or page opened again shows what it last loaded at once while it loads afresh; if that load fails, it keeps showing it with "couldn't load" above. When the app opens it loads the tabs not shown, so the first visit to each is quick too. Forms and pickers (editing or changing a pact, planning a vacation, the deck and reviewer pickers, notification settings) always load afresh (`useLoad`'s `key`, `src/client/ui.tsx`; `src/client/last-loaded.ts`). A pact's page is remembered like a tab: its name, reviewer and reminders changes send only their own term. Test: `last-loaded.test.tsx`; `PactPage.test.tsx`, "a pact page opened again shows the pact as last loaded".

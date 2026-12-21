@@ -13,17 +13,8 @@ import { EvidencePage } from "./EvidencePage.tsx";
 import { ExcusePage } from "./ExcusePage.tsx";
 import { formatDate, formatDay, initial } from "./format.ts";
 import { FriendsSection } from "./Friends.tsx";
-import {
-  BackIcon,
-  CardsIcon,
-  GoogleIcon,
-  HeartIcon,
-  LedgersIcon,
-  PactsIcon,
-  ReviewIcon,
-  RingIcon,
-  TodayIcon,
-} from "./icons.tsx";
+import { GoogleSignIn } from "./google-sign-in.tsx";
+import { BackIcon, CardsIcon, HeartIcon, LedgersIcon, PactsIcon, ReviewIcon, RingIcon, TodayIcon } from "./icons.tsx";
 import { InvitePage } from "./InvitePage.tsx";
 import type { ItemOpeners } from "./item-page.tsx";
 import { NotificationsAlert, NotificationsPage, NotificationsSection } from "./Notifications.tsx";
@@ -110,24 +101,13 @@ export function App() {
 // ---------- Sign in ----------
 
 function SignIn() {
-  const [busy, setBusy] = useState(false);
   return (
     <Centered>
       <div className="brand">
         <h1>Pact</h1>
         <p className="muted">Commitments with money on the line, checked by your friends.</p>
       </div>
-      <button
-        className="btn block google"
-        disabled={busy}
-        onClick={() => {
-          setBusy(true);
-          signInWithGoogle().catch(() => setBusy(false));
-        }}
-      >
-        <GoogleIcon />
-        Sign in with Google
-      </button>
+      <GoogleSignIn signIn={signInWithGoogle} />
       <p className="muted small">Pact is invite-only for now.</p>
     </Centered>
   );
@@ -571,11 +551,23 @@ function ProfileSheet({
 }) {
   const [changing, setChanging] = useState(false);
   const [zone, setZone] = useState(profile.timezone);
-  const [signingOut, setSigningOut] = useState(false);
   const { save, saving, error } = useSaveTimezone(profile, (next) => {
     onProfile(next);
     setChanging(false);
   });
+  const {
+    busy: signingOut,
+    error: signOutError,
+    run: leave,
+  } = useSend(
+    async () => {
+      // First, while there's still a session: a signed-out phone shouldn't get this account's pushes.
+      await forgetThisDevice();
+      await signOut();
+      onSignedOut();
+    },
+    (failure) => `Couldn't sign out. ${failureText(failure, "Check your connection and try again.")}`,
+  );
   const lastVacation = loadedData(useLoad(api.lastVacation, API_PATHS.lastVacation).state) ?? null;
 
   return (
@@ -629,17 +621,8 @@ function ProfileSheet({
         )}
       </section>
 
-      <button
-        className="btn block danger"
-        disabled={signingOut}
-        onClick={() => {
-          setSigningOut(true);
-          // First, while there's still a session: a signed-out phone shouldn't get this account's pushes.
-          forgetThisDevice()
-            .then(signOut)
-            .then(onSignedOut, () => setSigningOut(false));
-        }}
-      >
+      {signOutError && <p className="error">{signOutError}</p>}
+      <button className="btn block danger" disabled={signingOut} onClick={() => leave()}>
         Sign out
       </button>
     </Sheet>

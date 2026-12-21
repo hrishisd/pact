@@ -113,13 +113,15 @@ function detectedTimezone(): string {
 }
 
 /** Starts Google sign-in; the browser leaves the app and comes back to `/`. */
-export function signInWithGoogle(): Promise<unknown> {
-  return authClient.signIn.social({
-    provider: "google",
-    callbackURL: "/",
-    errorCallbackURL: AUTH_ERROR_PATH,
-    additionalData: { [TIMEZONE_SIGN_IN_KEY]: detectedTimezone() },
-  });
+export function signInWithGoogle(): Promise<void> {
+  return authCall(
+    authClient.signIn.social({
+      provider: "google",
+      callbackURL: "/",
+      errorCallbackURL: AUTH_ERROR_PATH,
+      additionalData: { [TIMEZONE_SIGN_IN_KEY]: detectedTimezone() },
+    }),
+  );
 }
 
 /**
@@ -127,13 +129,15 @@ export function signInWithGoogle(): Promise<unknown> {
  * redirect so a new account can be created; the browser comes back to the
  * invite page either way (with ?error=<code> when sign-in fails) to accept.
  */
-export function signInWithInvite(token: string): Promise<unknown> {
-  return authClient.signIn.social({
-    provider: "google",
-    callbackURL: APP_PATHS.invite(token),
-    errorCallbackURL: APP_PATHS.invite(token),
-    additionalData: { [INVITE_TOKEN_SIGN_IN_KEY]: token, [TIMEZONE_SIGN_IN_KEY]: detectedTimezone() },
-  });
+export function signInWithInvite(token: string): Promise<void> {
+  return authCall(
+    authClient.signIn.social({
+      provider: "google",
+      callbackURL: APP_PATHS.invite(token),
+      errorCallbackURL: APP_PATHS.invite(token),
+      additionalData: { [INVITE_TOKEN_SIGN_IN_KEY]: token, [TIMEZONE_SIGN_IN_KEY]: detectedTimezone() },
+    }),
+  );
 }
 
 /**
@@ -144,7 +148,7 @@ export function signInWithInvite(token: string): Promise<unknown> {
  */
 export async function signOut(): Promise<void> {
   try {
-    await authClient.signOut();
+    await authCall(authClient.signOut());
   } finally {
     stopReloading();
     forgetLoaded();
@@ -163,6 +167,17 @@ export class ApiError extends Error {
 
 /** The request never got a response: the network, not the server, failed. */
 class NetworkError extends Error {}
+
+/**
+ * Better Auth's client answers a failed request with `error`, and throws only
+ * when no response came. This throws for both, as `call` does.
+ */
+async function authCall(request: Promise<{ error: { status: number } | null }>): Promise<void> {
+  const { error } = await request.catch((cause: unknown) => {
+    throw new NetworkError("Better Auth: no response", { cause });
+  });
+  if (error) throw new ApiError(error.status, undefined);
+}
 
 /**
  * Says what failed, for an error state: `network` (which asks the user to check
