@@ -2,7 +2,7 @@
 
 The suggested way of working on any change the human will see or feel: a new or changed screen, copy, or behaviour (what happens when they tap something, what a rule does to their day). Pure internals (refactors, tooling, tests, infrastructure) skip it.
 
-The human would rather react to a clickable prototype than to a finished build: feedback after implementation means rework (ticket 03's rejected-evidence flow was built twice before the prototype on `prototype/rejection-flow` settled it).
+The human would rather react to a clickable prototype than to a finished build: feedback after implementation means rework (the rejected-evidence flow was built twice before a prototype settled it).
 
 ## Ask first
 

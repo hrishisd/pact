@@ -19,6 +19,6 @@ The volume is 1 GB:
 | Litestream's working files | `/data/.pact.db-litestream` | Small while R2 is reachable; may grow while it isn't |
 | Server log | `/data/logs/pact.log`, `pact.log.1` | At most about 20 MB |
 
-Photos are in R2, not on the volume (ADR 0002). Delivered outbox rows are kept forever for now, which is a slow leak to prune once notifications are real (ticket 05).
+Photos are in R2, not on the volume (ADR 0002). Delivered outbox rows are kept forever for now, which is a slow leak to prune later.
 
 The 80% check is what catches a slow fill from any of these, such as Litestream holding changes it can't upload. When it fires, `fly volumes extend` grows the volume while the app runs. A volume can grow but never shrink.
