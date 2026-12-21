@@ -19,7 +19,7 @@ export type EndCause = "end-date" | "one-time-judged" | "end-request";
 
 /**
  * Makes an Active pact Ended as of `at`, for `cause`. A change request still
- * waiting for it is withdrawn, silently, for `pact-ended` (R8): there's
+ * waiting for it is withdrawn, silently, for `pact-ended`: there's
  * nothing left for it to change. Every cause does the same. Other items the
  * end leaves moot go after the command (`withdrawMoot`).
  */

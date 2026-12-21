@@ -29,7 +29,7 @@ export interface Transition {
  * excuses becomes Excused, without its penalty. That penalty can't be on a
  * bill yet (the excuse window closes before billing takes it): if it is,
  * this throws, and the command changes nothing. And an Excused one that
- * approved evidence now makes Satisfied (vacation spec, "Judging and money")
+ * approved evidence now makes Satisfied
  * becomes Satisfied as of the approval; a One-time pact has Ended already.
  * While evidence received before its due time is still being stored, one past
  * due isn't judged (`evidenceHolds`): the next tick after judges it.

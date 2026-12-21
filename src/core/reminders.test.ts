@@ -246,7 +246,7 @@ describe("reminders on a Fixed days Camera pact", () => {
 });
 
 describe("reminders on a bedtime pact", () => {
-  test("fire every scheduled night Oura hasn't judged yet, but not one it already has (R7)", async () => {
+  test("fire every scheduled night Oura hasn't judged yet, but not one it already has", async () => {
     const s = scenario();
     const { owner, bed } = await bedtimeWithReminders(s, "00:00", ["23:30"], ["mon", "tue", "wed"]);
     // In bed at 22:00 on Monday, and the ring synced before the reminder.

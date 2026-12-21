@@ -7,7 +7,7 @@
 // The verdict is replayed from the facts in time order, because a stored
 // outcome is history: an occurrence judged Missed at its due time stays
 // Missed from then, and only an approved cover (Missed to Excused) or
-// approved evidence (Excused to Satisfied, vacation spec "Judging and money")
+// approved evidence (Excused to Satisfied)
 // moves it after that.
 
 import { isPeriodSchedule, targetOf } from "../shared/schedules.ts";
@@ -218,7 +218,7 @@ export function verdictOf(facts: OccurrenceFacts, now: Date): Verdict {
         break;
       case "evidence-decided":
         if (outcome?.kind === "excused") {
-          // Approved evidence still makes an occurrence under a cover Satisfied (vacation spec, "Judging and money").
+          // Approved evidence still makes an occurrence under a cover Satisfied.
           if (approvedDays(step.at) >= target) outcome = satisfied(step.at);
         } else if (outcome === null && onPeriods) {
           if (past) outcome = judgePeriod(step.at);
@@ -436,13 +436,13 @@ export interface SupposedDecision {
 
 /**
  * What deciding the waiting evidence, excuse or vacation `itemId` at `now`
- * would do to the pact's occurrence dated `date` (R8): `matters` while
+ * would do to the pact's occurrence dated `date`: `matters` while
  * approving and rejecting it give different verdicts or penalties, or a
  * verdict that isn't final yet; else `not-the-pacts` when it's due after the
  * pact Ended, and `settled` otherwise. `gone` when the pact has no occurrence
  * that day any more. Evidence is supposed approved together with the
  * occurrence's other waiting evidence, since on a period pieces
- * can reach the target only together (design review ticket 32).
+ * can reach the target only together.
  */
 export function decisionEffect(
   ctx: CoreContext,

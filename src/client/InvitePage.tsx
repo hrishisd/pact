@@ -1,4 +1,4 @@
-// The page an invite link opens (story 7). It shows before the sign-in gate:
+// The page an invite link opens. It shows before the sign-in gate:
 // a signed-out visitor signs in with Google from here, comes back here, and accepts.
 
 import { useEffect, useState } from "react";

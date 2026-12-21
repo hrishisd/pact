@@ -185,7 +185,7 @@ function WaitingActions({
 
 /**
  * What withdrawing does, after "Withdraw this vacation?": the held penalties
- * become owed, and their days can be excused for 48 hours from then (R3).
+ * become owed, and their days can be excused for 48 hours from then.
  */
 function withdrawText(vacation: Json<VacationCard>): string {
   const { heldCents, heldDates } = vacation;

@@ -443,7 +443,7 @@ function periodToDo(
  * stands, hides the miss from Missed: the alert shows the day and files
  * another excuse for it, whether the day was judged before or after the
  * rejection. A rejected vacation doesn't: its alert says until when the day
- * can be excused, and the day's card files the excuse (R3).
+ * can be excused, and the day's card files the excuse.
  */
 const COVER_HIDES_MISS = `(cover.decision IS NULL
   OR (cover.kind = 'excuse' AND EXISTS (SELECT 1 FROM excuse AS rejected

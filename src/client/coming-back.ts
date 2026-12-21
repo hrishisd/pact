@@ -1,4 +1,4 @@
-// Coming back to the front (.scratch/pull-to-refresh/issues/04-refresh-on-coming-back-to-the-front.md):
+// Coming back to the front (docs/behaviour.md):
 // iOS often keeps Pact in memory while other apps are used, so coming back
 // shows what was there when the app was left. What may be old reloads by
 // itself (`useReloadWhenDue`): on coming back, when it last loaded more than

@@ -1,4 +1,4 @@
-// Rule R8: when deciding a review item either way can no longer change any
+// When deciding a review item either way can no longer change any
 // outcome, penalty or terms, the system withdraws it and records why
 // (`pact-ended` or `no-longer-needed`; the owner's own withdrawal records
 // `owner`). It leaves every queue and waiting list, its question alert goes,

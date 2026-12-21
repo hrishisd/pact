@@ -23,7 +23,7 @@ async function dailyGym(s: Scenario) {
 }
 
 describe("a stricter change applies at once, from the first occurrence not open yet", () => {
-  test("the spec's example: raising the penalty at 3pm Thursday on a daily pact → Thursday still costs $5, Friday $10", async () => {
+  test("raising the penalty at 3pm Thursday on a daily pact → Thursday still costs $5, Friday $10", async () => {
     const s = scenario();
     const { owner, reviewer, gym } = await dailyGym(s);
 

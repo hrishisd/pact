@@ -1,7 +1,7 @@
 // Shrinking a photo before upload: the browser redraws it so its long edge is
 // at most PHOTO_SHRINK.maxEdge pixels and saves it as JPEG. Uploads stay fast
 // on cellular, and the redraw drops the original's metadata, GPS location
-// included. Excuse photos (ticket 07) go through here too.
+// included. Evidence, excuse and payment photos all go through here.
 
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 

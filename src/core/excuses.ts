@@ -260,7 +260,7 @@ export interface ExcuseViewRow {
 export interface ExcuseToDecide {
   id: string;
   kind: "excuse";
-  /** When the system withdrew it, moot (R8); its owner can't. */
+  /** When the system withdrew it, moot; its owner can't. */
   withdrawn_at: string | null;
   withdrawn_reason: MootReason | null;
   pact_id: string;

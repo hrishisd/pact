@@ -643,7 +643,7 @@ export class Checks {
 
   /**
    * Right after a tick, nothing waits that deciding could no longer change
-   * (R8, moot.ts): no evidence on an occurrence already Satisfied, no excuse
+   * (moot.ts): no evidence on an occurrence already Satisfied, no excuse
    * whose every day is Satisfied, and nothing on a pact that's gone.
    */
   nothingMootWaits(): void {

@@ -1,4 +1,4 @@
-// Ticket 09: a bedtime night Oura hasn't reported yet. Today shows it first,
+// A bedtime night Oura hasn't reported yet. Today shows it first,
 // as No Oura data, and checking Oura now is cheap but rate-limited. At 15:00
 // the next day a night still not judged sends one push. A broken connection
 // marks it Needs reconnecting once, raises an alert and a notification, and

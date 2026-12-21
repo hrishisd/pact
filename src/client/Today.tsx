@@ -157,7 +157,7 @@ export function Today({
   return (
     <Loaded state={state} what="Today">
       {(today) =>
-        // Story 4: a new user's first screen says what to do next.
+        // A new user's first screen says what to do next.
         !today.hasPacts ? (
           <Empty title="Welcome to Pact" body="Invite a friend to review your pacts, then create your first pact.">
             <div className="row2">

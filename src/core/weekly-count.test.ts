@@ -43,7 +43,7 @@ function reminderDays(s: Scenario, owner: AccountHandle) {
   return s.notifier.sentTo(owner, "reminder").map((n) => n.payload.occurrenceDate);
 }
 
-describe("the spec's examples", () => {
+describe("a week's outcome, penalty and target", () => {
   test("a 3× week with three photos submitted and one rejected adds one penalty; a week with no photos adds three", async () => {
     const s = scenario();
     // Made on a Tuesday, the pact starts the Monday after, as this test expects.

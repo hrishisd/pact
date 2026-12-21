@@ -2,8 +2,7 @@
 // can send a drag on a sheet to an overflow scroller under it (bugs.webkit.org
 // 117059); a scroller with overflow hidden isn't one, so it can't.
 //
-// A sheet drags down to close, and slides away however it closes
-// (.scratch/sheet-drag-to-close/spec.md). jsdom runs no transitions and lays
+// A sheet drags down to close, and slides away however it closes. jsdom runs no transitions and lays
 // nothing out: a test ends a slide with its transitionend (`endSheetSlides`),
 // gives the sheet a height, and moves fake time between touches, which is
 // what a touch's timeStamp reads.

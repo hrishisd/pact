@@ -416,7 +416,7 @@ function vacationState(ctx: CoreContext, row: VacationRow, today: LocalDate): Va
 }
 
 /**
- * Who may decide the vacation (rule R5): the reviewers picked at filing who
+ * Who may decide the vacation: the reviewers picked at filing who
  * still review at least one of its pacts, or with none left, every current
  * reviewer of one of them.
  */
@@ -433,7 +433,7 @@ export function vacationDeciders(ctx: CoreContext, vacationId: string): AccountI
  * Runs `removeReviewers`, which takes reviewers off `pactId`, and tells each
  * account it makes a decider of a waiting vacation covering the pact about
  * that vacation, as filing told the picked reviewers: the last picked
- * reviewer gone, a current reviewer decides it (rule R5).
+ * reviewer gone, a current reviewer decides it (`vacationDeciders`).
  */
 export function tellNewVacationDeciders(ctx: CoreContext, pactId: string, removeReviewers: () => void): void {
   const waiting = ctx.all<{ id: string; owner_account_id: AccountId; first_day: LocalDate; last_day: LocalDate }>(
@@ -629,8 +629,8 @@ function waitingVacations(ctx: CoreContext, ownerId: AccountId, pactId?: string)
 
 /**
  * Vacations as review items: decided by the picked reviewers who still
- * review a covered pact, else any current reviewer of one (rule R5). The owner's waiting list has it, and the page of each pact it
- * covers a day of.
+ * review a covered pact, else any current reviewer of one. The
+ * owner's waiting list has it, and the page of each pact it covers a day of.
  */
 export const vacationKind: RequestKindHandler<VacationToDecide> = {
   kind: "vacation",
@@ -843,7 +843,7 @@ export function rejectedVacationAlerts(ctx: CoreContext, ownerId: AccountId): { 
  * The vacation's covered days already Missed when it was rejected or
  * withdrawn at `releasedAt` whose excuse window, reopened then, is still
  * open at `now` and that no other excuse or vacation waits over, and when
- * the first of those windows closes (R3); null when there are none. Days
+ * the first of those windows closes; null when there are none. Days
  * judged later have their own windows and cards.
  */
 function releasedDays(ctx: CoreContext, vacationId: string, releasedAt: string, now: Date): ExcusableDays | null {

@@ -1,4 +1,4 @@
-// Pull to refresh on the four tabs (.scratch/pull-to-refresh/spec.md): pulling
+// Pull to refresh on the four tabs (docs/behaviour.md): pulling
 // down at the top of a tab and letting go past a threshold runs what the tab
 // registered with `useRefresh`. While the finger pulls, the content follows
 // it and a line under the header grows; once it lets go, the content springs

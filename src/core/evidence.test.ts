@@ -255,8 +255,7 @@ describe("a photo of some evidence", () => {
   });
 });
 
-// The vacation spec (vac:78, decision 4 of the design review): approved
-// evidence still makes an occurrence under a cover Satisfied, even once the
+// Approved evidence still makes an occurrence under a cover Satisfied, even once the
 // cover has made it Excused.
 describe("a late approval on an Excused occurrence", () => {
   test("evidence waiting when an approved excuse made the day Excused: its approval makes the day Satisfied, with no penalty", async () => {

@@ -35,7 +35,7 @@ export interface RequestRow {
   withdrawn_reason: WithdrawnReason | null;
 }
 
-/** Why the system withdraws a moot item (R8): the owner's own withdrawal is never the system's. */
+/** Why the system withdraws a moot item: the owner's own withdrawal is never the system's. */
 export type MootReason = Exclude<WithdrawnReason, "owner">;
 
 /** A waiting review item in a reviewer's queue, with when it was sent for a decision. */
@@ -79,7 +79,7 @@ export interface RequestKindHandler<P extends RequestRow> {
   /** The names of the pacts the item concerns, oldest first: those a `pact-ended` withdrawal names. */
   pactNames(ctx: CoreContext, item: P): string[];
   /**
-   * How the system withdraws the kind's items that are moot (R8); omitted for
+   * How the system withdraws the kind's items that are moot; omitted for
    * a kind that never is (a payment: approving one always changes the ledger).
    */
   moot?: {

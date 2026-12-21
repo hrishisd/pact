@@ -57,7 +57,7 @@ export function reviewQueue(ctx: CoreContext, accountId: AccountId): ReviewItem[
 /**
  * The reviewer's Review Queue, each item with when it came to them: when it
  * was sent for a decision, or the owner's latest reply if later, which sent
- * it back. For the daily reminder about items waiting too long (R2).
+ * it back. For the daily reminder about items waiting too long.
  */
 export function reviewQueueWaits(ctx: CoreContext, reviewerId: AccountId): QueuedItem[] {
   return queuedItems(ctx, reviewerId)
@@ -184,7 +184,7 @@ function withdrawalOfItem(ctx: CoreContext, { handler, row }: FoundItem): Withdr
 }
 
 /**
- * Withdraws every waiting review item that's moot at `now` (R8): deciding it
+ * Withdraws every waiting review item that's moot at `now`: deciding it
  * either way could no longer change any outcome, penalty or terms. Each
  * records its reason, and nobody is told; it leaves every queue and waiting
  * list, and its question alert goes. Run after every command and tick.

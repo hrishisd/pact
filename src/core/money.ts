@@ -240,7 +240,7 @@ function ledgerPenalties(ctx: CoreContext, ownerId: AccountId, recipientId: stri
         ? { kind: "on-bill", billedOn: bill.billedOn, dueAt: bill.dueAt }
         : {
             // A rejected excuse or vacation releases it to the next bill it can make after its excuse window,
-            // which a vacation's rejection reopens from then (R3).
+            // which a vacation's rejection reopens from then.
             kind: !held ? "next-bill" : row.held_by_vacation === 1 ? "if-vacation-rejected" : "if-excuse-rejected",
             billedOn: nextBillDay(row.held_by_vacation === 1 ? now : new Date(row.excuse_window_opens), now, timezone),
           },
@@ -292,7 +292,7 @@ function ledgerSummaries(ctx: CoreContext, ownerId: AccountId, recipientId?: str
   return rows.sort(byName).map((row) => {
     // An excuse approved after its penalty was paid leaves more paid than
     // owed. The surplus is the ledger's credit: it pays the next penalties
-    // (`allocate`), and owed is $0 meanwhile, never below (R12).
+    // (`allocate`), and owed is $0 meanwhile, never below.
     const owedCents = Math.max(0, row.penalty_cents - row.paid_cents);
     const creditCents = Math.max(0, row.paid_cents - row.penalty_cents);
     // A held penalty released by a rejection would take the credit first.

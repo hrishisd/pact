@@ -10,7 +10,7 @@
 // in memory, and when each bedtime night's first main sleep reached the core.
 // The core stores the last (`judgeNights`); the check works it out instead from what Oura gave the
 // core, or for an Apple Health night from the samples uploaded (merged into
-// sessions here, by the spec's rules), so a wrong stored sleep shows as a
+// sessions here, by the rules in docs/behaviour.md), so a wrong stored sleep shows as a
 // mismatch too.
 
 import { addDays } from "../../shared/calendar.ts";
@@ -238,7 +238,7 @@ export class SourceWatch {
 const MINUTE_MS = 60 * 1000;
 
 /**
- * The spec's rules for an upload's sleep samples, worked out apart from the
+ * The rules for an upload's sleep samples, worked out apart from the
  * core's: type "sleep" in any case, ISO 8601 dates with an offset, not ending
  * before they start, more than 14 days old or starting after the upload,
  * and no "awake" in the value.

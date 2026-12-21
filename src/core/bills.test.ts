@@ -344,7 +344,7 @@ describe("Overdue", () => {
     expect(owner.today().alerts).toMatchObject([{ kind: "bill-overdue", overdueCents: 500 }]);
   });
 
-  test("F6: a $1 payment waiting against a $15 overdue bill leaves the daily reminder running for $14", async () => {
+  test("a $1 payment waiting against a $15 overdue bill leaves the daily reminder running for $14", async () => {
     const s = scenario();
     const { owner, sam } = await fifteenOwed(s);
     await s.advanceTo("Wed+2 18:00");

@@ -1,4 +1,4 @@
-// The File excuse sheet (option A in the excuses prototype): one pact, opened
+// The File excuse sheet: one pact, opened
 // from a day (that day as a card, optionally run on to later days) or from
 // the pact page ("Which day?": a recent day, or a range of days ahead). An
 // Ended pact has no days ahead: its page opens the sheet on its one day that

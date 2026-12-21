@@ -1,4 +1,4 @@
-// Icons, from the settled prototype. They draw in currentColor.
+// Icons. They draw in currentColor.
 
 const common = {
   viewBox: "0 0 24 24",

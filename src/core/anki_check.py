@@ -17,7 +17,7 @@ A decks or counts answer also holds "fetch": what the run fetched, for the
 adapter's log line (see `fresh_copy`), and "warning": message when the copy's
 change stamp had to be put back after pruning; the check still succeeded.
 
-Rules it keeps (see .scratch/anki-evidence/spec.md, Adapter):
+Rules it keeps:
   - The collection opens with server=True, so Anki never writes this
     server's UTC offset into the owner's collection config.
   - Each run asks sync_status on a fresh backend (a backend caches the answer
