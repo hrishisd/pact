@@ -35,6 +35,11 @@ export class FakeClock implements Clock {
   }
 
   now(): Date {
+    return this.current;
+  }
+
+  /** The time, for the harness: a test may fail an nth call to `now`. */
+  get current(): Date {
     return new Date(this.#current.getTime());
   }
 

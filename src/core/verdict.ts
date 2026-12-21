@@ -15,7 +15,7 @@ import { isBedtimeKind } from "../shared/evidence-kinds.ts";
 import type { AccountId, ClockTime, EvidenceKind, LocalDate, Schedule } from "../shared/types.ts";
 import type { CoreContext } from "./context.ts";
 import { coverOn, type Cover } from "./covers.ts";
-import { ANKI_CHECK_HOLDS_JUDGING_MS } from "./judging.ts";
+import { ANKI_CHECK_HOLDS_JUDGING_MS, EVIDENCE_HOLDS_JUDGING_MS } from "./judging.ts";
 import type { Occurrence, Occurrences } from "./occurrences.ts";
 import { deadlineWallClock, wallClock } from "./night-clock.ts";
 import type { ReviewOutcome } from "./requests.ts";
@@ -284,12 +284,29 @@ export function dueJudgedFrom(facts: OccurrenceFacts, now: Date): Date | null {
 }
 
 /**
- * Whether a check of AnkiWeb holds judging the pact's Anki day dated `date`,
- * due by `t`: `dueJudgedFrom` has no time for it yet. The tick stops at such
- * a day, and a pact whose last day it is doesn't end yet.
+ * Whether evidence received before the due time of the pact's `occurrence`,
+ * past due at `t`, is still being stored: nothing judges the occurrence until
+ * it's in (`settle`), as it may be waiting for a decision then.
  */
-export function ankiCheckHolds(ctx: CoreContext, pactId: string, date: LocalDate, t: Date): boolean {
-  const facts = occurrenceFacts(ctx, pactId, date);
+export function evidenceHolds(ctx: CoreContext, pactId: string, { date, dueAt }: Occurrence, t: Date): boolean {
+  if (t.getTime() < dueAt.getTime()) return false;
+  return [...ctx.evidenceBeingStored].some(
+    (evidence) =>
+      evidence.pactId === pactId &&
+      evidence.date === date &&
+      t.getTime() < evidence.receivedAt.getTime() + EVIDENCE_HOLDS_JUDGING_MS,
+  );
+}
+
+/**
+ * Whether something holds judging the pact's `occurrence`, due by `t`:
+ * evidence still being stored, or for an Anki day a check of AnkiWeb
+ * (`dueJudgedFrom` has no time for it yet). The tick stops at such an
+ * occurrence, and a pact whose last one it is doesn't end yet.
+ */
+export function judgingHeld(ctx: CoreContext, pactId: string, occurrence: Occurrence, t: Date): boolean {
+  if (evidenceHolds(ctx, pactId, occurrence, t)) return true;
+  const facts = occurrenceFacts(ctx, pactId, occurrence.date);
   return facts !== null && dueJudgedFrom(facts, t) === null;
 }
 

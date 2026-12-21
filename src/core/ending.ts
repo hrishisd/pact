@@ -8,7 +8,7 @@ import { localDateOf, startOfDay } from "./calendar.ts";
 import type { CoreContext } from "./context.ts";
 import { isJudged } from "./occurrence-state.ts";
 import { occurrencesOf, scheduleOf, type PactRow } from "./rows.ts";
-import { ankiCheckHolds } from "./verdict.ts";
+import { judgingHeld } from "./verdict.ts";
 
 /**
  * Why a pact Ends: its end date passed (`end-date`), its One-time occurrence
@@ -40,8 +40,9 @@ export function endPact(ctx: CoreContext, pactId: string, cause: EndCause, at: D
  * When the pact would End if its end were approved at `now`: once the
  * occurrence (or week) open then closes, the last day of that occurrence's
  * period named; or at once, with none open. An occurrence is open from when
- * it opens until it closes (a bedtime night until 18:00 the next day),
- * unless it's already judged.
+ * it opens until it closes (a bedtime night until 18:00 the next day), or
+ * for as long after as something holds judging it (`judgingHeld`), unless
+ * it's already judged.
  */
 export function endTiming(ctx: CoreContext, pactId: string, now: Date): EndTiming {
   const { timezone, schedule } = ctx.one<{ timezone: string; schedule: string }>(
@@ -56,8 +57,8 @@ export function endTiming(ctx: CoreContext, pactId: string, now: Date): EndTimin
     .filter(
       (occurrence) =>
         occurrence.opensAt.getTime() <= now.getTime() &&
-        now.getTime() < occurrence.closesAt.getTime() &&
-        !isJudged(ctx, pactId, occurrence.date),
+        !isJudged(ctx, pactId, occurrence.date) &&
+        (now.getTime() < occurrence.closesAt.getTime() || judgingHeld(ctx, pactId, occurrence, now)),
     )
     .at(-1);
   if (open === undefined) return { kind: "at-once" };
@@ -102,8 +103,8 @@ export function endingOf(
  * the next day, or once its last occurrence closes if that's later (a
  * bedtime night closes at 18:00 the next day). Judging has had its turn
  * first, so the last occurrence is judged unless its evidence still waits
- * for a decision, which judges it then. A pact whose last Anki day a running
- * check holds (`ankiCheckHolds`) ends on a later tick, once it's judged. An
+ * for a decision, which judges it then. A pact whose last occurrence something
+ * holds (`judgingHeld`) ends on a later tick, once nothing does. An
  * end date an approved end request set Ends it for that request.
  */
 export function endPastEndDate(ctx: CoreContext, t: Date): void {
@@ -111,20 +112,19 @@ export function endPastEndDate(ctx: CoreContext, t: Date): void {
     id: string;
     end_date: LocalDate;
     end_approved_at: string | null;
-    evidence_kind: PactRow["evidence_kind"];
     timezone: string;
-  }>(`SELECT pact.id, pact.end_date, pact.end_approved_at, pact.evidence_kind, account.timezone
+  }>(`SELECT pact.id, pact.end_date, pact.end_approved_at, account.timezone
        FROM pact JOIN account ON account.id = pact.owner_account_id
        WHERE pact.stage = 'active' AND pact.end_date IS NOT NULL
        ORDER BY pact.created_at, pact.id`);
   for (const row of rows) {
-    const { id, end_date: endDate, evidence_kind: kind, timezone } = row;
+    const { id, end_date: endDate, timezone } = row;
     const dayAfter = startOfDay(addDays(endDate, 1), timezone);
     // The last occurrence in the week up to the end date, or on a period schedule the period it ends.
     const last = occurrencesOf(ctx, id, timezone).overlapping(addDays(endDate, -7), endDate).at(-1);
     const endsAt = last && last.closesAt.getTime() > dayAfter.getTime() ? last.closesAt : dayAfter;
     if (endsAt.getTime() > t.getTime()) continue;
-    if (kind === "anki" && last && !isJudged(ctx, id, last.date) && ankiCheckHolds(ctx, id, last.date, t)) continue;
+    if (last && !isJudged(ctx, id, last.date) && judgingHeld(ctx, id, last, t)) continue;
     endPact(ctx, id, row.end_approved_at === null ? "end-date" : "end-request", endsAt);
   }
 }

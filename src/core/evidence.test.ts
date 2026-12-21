@@ -4,6 +4,20 @@ import { cameraPact, EVERY_DAY, MON_WED_FRI, ownerWithReviewers, photo, submit }
 import { scenario, type AccountHandle } from "./testing/scenario.ts";
 import { cards, ok, owed, pactOf, penaltyDays, statusOn } from "./testing/queries.ts";
 
+/** How the Weekly count week starting `monday` stands on its heat map. */
+function weekStatus(owner: AccountHandle, pactId: string, monday: string) {
+  const { history } = pactOf(owner, pactId);
+  if (history.kind !== "periods") throw new Error(`a ${history.kind} heat map`);
+  return history.periods.find((week) => week.date === monday)?.occurrence?.status.kind;
+}
+
+/** How a One-time pact's occurrence stands on its heat map. */
+function oneTimeStatus(owner: AccountHandle, pactId: string) {
+  const { history } = pactOf(owner, pactId);
+  if (history.kind !== "one-time") throw new Error(`a ${history.kind} heat map`);
+  return history.day.occurrence?.status.kind;
+}
+
 describe("submitting evidence", () => {
   test("on Monday, for a Mon/Wed/Fri pact, moves the pact from To do to Waiting for approval", async () => {
     const s = scenario();
@@ -245,19 +259,6 @@ describe("a photo of some evidence", () => {
 // evidence still makes an occurrence under a cover Satisfied, even once the
 // cover has made it Excused.
 describe("a late approval on an Excused occurrence", () => {
-  /** How the Weekly count week starting `monday` stands on its heat map. */
-  const weekStatus = (owner: AccountHandle, pactId: string, monday: string) => {
-    const { history } = pactOf(owner, pactId);
-    if (history.kind !== "periods") throw new Error(`a ${history.kind} heat map`);
-    return history.periods.find((week) => week.date === monday)?.occurrence?.status.kind;
-  };
-  /** How a One-time pact's occurrence stands on its heat map. */
-  const oneTimeStatus = (owner: AccountHandle, pactId: string) => {
-    const { history } = pactOf(owner, pactId);
-    if (history.kind !== "one-time") throw new Error(`a ${history.kind} heat map`);
-    return history.day.occurrence?.status.kind;
-  };
-
   test("evidence waiting when an approved excuse made the day Excused: its approval makes the day Satisfied, with no penalty", async () => {
     const s = scenario();
     const { owner, reviewer, createPact } = await ownerWithReviewers(s);
@@ -347,6 +348,138 @@ describe("a late approval on an Excused occurrence", () => {
     expect(oneTimeStatus(owner, dentist)).toBe("satisfied");
     expect(pactOf(owner, dentist)).toMatchObject({ stage: "ended", endedAt: s.at("Fri 01:00") });
     expect(owed(owner)).toBe(0);
+  });
+});
+
+describe("evidence still being stored at the due time", () => {
+  const storing = (owner: AccountHandle, pactId: string) => owner.submitEvidence(pactId, [photo()]);
+
+  test("counts from when it was received: the day waits for its decision, with no penalty", async () => {
+    const s = scenario();
+    const { owner, reviewer, createPact } = await ownerWithReviewers(s);
+    const gym = await createPact("Gym", MON_WED_FRI);
+    s.setClockTo("Mon 23:59");
+    const release = s.photoStore.hold();
+    const submitting = storing(owner, gym);
+    await s.advanceTo("Tue 00:00");
+    release();
+    const { evidenceId } = ok(await submitting);
+
+    await s.advanceTo("Tue 00:01");
+    expect(statusOn(owner, gym, s.date("Mon"))).toBe("not-judged");
+    expect(owed(owner)).toBe(0);
+    ok(await reviewer.decide(evidenceId, { kind: "approve" }));
+    expect(statusOn(owner, gym, s.date("Mon"))).toBe("satisfied");
+  });
+
+  test("a store that fails lets the next tick judge the day Missed as of its due time", async () => {
+    const s = scenario();
+    const { owner, createPact } = await ownerWithReviewers(s);
+    const gym = await createPact("Gym", MON_WED_FRI);
+    s.setClockTo("Mon 23:59");
+    let fail = (_error: Error) => {};
+    s.photoStore.store = () => new Promise((_resolve, reject) => (fail = reject));
+    const submitting = storing(owner, gym);
+    await s.advanceTo("Tue 00:00");
+    expect(statusOn(owner, gym, s.date("Mon"))).toBe("not-judged");
+    fail(new Error("R2 is down"));
+    await expect(submitting).rejects.toThrow("R2 is down");
+
+    await s.advanceTo("Tue 00:01");
+    expect(cards(owner, "missed")).toEqual([expect.objectContaining({ pactId: gym, missedAt: s.at("Tue 00:00") })]);
+    expect(owed(owner)).toBe(500);
+  });
+
+  test("a store that hangs holds the day for 2 minutes at most", async () => {
+    const s = scenario();
+    const { owner, createPact } = await ownerWithReviewers(s);
+    const gym = await createPact("Gym", MON_WED_FRI);
+    s.setClockTo("Mon 23:59");
+    const release = s.photoStore.hold();
+    const submitting = storing(owner, gym);
+    await s.advanceTo("Tue 00:00");
+    expect(statusOn(owner, gym, s.date("Mon"))).toBe("not-judged");
+    await s.advanceTo("Tue 00:01");
+    expect(statusOn(owner, gym, s.date("Mon"))).toBe("missed");
+
+    release();
+    expect(await submitting).toEqual({ ok: false, reason: "already-judged" });
+  });
+
+  test("a Weekly count week waits for it, even when its other evidence is decided meanwhile", async () => {
+    const s = scenario();
+    const { owner, reviewer, createPact } = await ownerWithReviewers(s);
+    const gym = await createPact("Gym", { kind: "weekly-count", target: 2 });
+    await s.advanceTo("Sat 12:00");
+    const saturday = await submit(owner, gym);
+    await s.advanceTo("Sun 23:59");
+    const release = s.photoStore.hold();
+    const submitting = storing(owner, gym);
+    await s.advanceTo("Mon+1 00:00");
+    ok(await reviewer.decide(saturday, { kind: "approve" }));
+    expect(owed(owner)).toBe(0);
+    release();
+    const sunday = ok(await submitting).evidenceId;
+
+    await s.advanceTo("Mon+1 00:01");
+    ok(await reviewer.decide(sunday, { kind: "approve" }));
+    expect(weekStatus(owner, gym, s.date("Mon"))).toBe("satisfied");
+  });
+
+  test("an excuse approved meanwhile doesn't turn it away", async () => {
+    const s = scenario();
+    const { owner, reviewer, createPact } = await ownerWithReviewers(s);
+    const taxes = await createPact("Taxes", { kind: "one-time", deadline: s.date("Mon"), submitAnytime: false });
+    await s.advanceTo("Mon 23:59");
+    const excuse = { from: s.date("Mon"), to: s.date("Mon"), reason: "Sick" };
+    const { excuseId } = ok(await owner.fileExcuse(taxes, excuse, []));
+    const release = s.photoStore.hold();
+    const submitting = storing(owner, taxes);
+    await s.advanceTo("Tue 00:00");
+    ok(await reviewer.decide(excuseId, { kind: "approve" }));
+    release();
+    const { evidenceId } = ok(await submitting);
+
+    await s.advanceTo("Tue 00:01");
+    expect(oneTimeStatus(owner, taxes)).toBe("excused");
+    ok(await reviewer.decide(evidenceId, { kind: "approve" }));
+    expect(oneTimeStatus(owner, taxes)).toBe("satisfied");
+  });
+
+  test("the pact doesn't end before it's in: on its end date", async () => {
+    const s = scenario();
+    const { owner, reviewer, createPact } = await ownerWithReviewers(s);
+    const gym = await createPact("Gym", MON_WED_FRI, { dates: { endDate: s.date("Mon") } });
+    s.setClockTo("Mon 23:59");
+    const release = s.photoStore.hold();
+    const submitting = storing(owner, gym);
+    await s.advanceTo("Tue 00:00");
+    release();
+    const { evidenceId } = ok(await submitting);
+
+    await s.advanceTo("Tue 00:01");
+    expect(pactOf(owner, gym)).toMatchObject({ stage: "ended", endedAt: s.at("Tue 00:00") });
+    ok(await reviewer.decide(evidenceId, { kind: "approve" }));
+    expect(statusOn(owner, gym, s.date("Mon"))).toBe("satisfied");
+  });
+
+  test("the pact doesn't end before it's in: an end request approved meanwhile, with no other day open", async () => {
+    const s = scenario();
+    const { owner, reviewer, createPact } = await ownerWithReviewers(s);
+    const gym = await createPact("Gym", MON_WED_FRI);
+    await s.advanceTo("Mon 23:59");
+    const { changeRequestId } = ok(await owner.requestEnd(gym));
+    const release = s.photoStore.hold();
+    const submitting = storing(owner, gym);
+    await s.advanceTo("Tue 00:00");
+    ok(await reviewer.decide(changeRequestId, { kind: "approve" }));
+    release();
+    const { evidenceId } = ok(await submitting);
+
+    await s.advanceTo("Tue 00:01");
+    expect(pactOf(owner, gym)).toMatchObject({ stage: "ended", endedAt: s.at("Tue 00:00") });
+    ok(await reviewer.decide(evidenceId, { kind: "approve" }));
+    expect(statusOn(owner, gym, s.date("Mon"))).toBe("satisfied");
   });
 });
 

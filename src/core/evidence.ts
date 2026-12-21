@@ -31,7 +31,7 @@ import {
 import type { Occurrence } from "./occurrences.ts";
 import { tellAll } from "./outbox.ts";
 import { editWindowClosesAt } from "./pact-rules.ts";
-import type { Photo, PhotoStore } from "./ports.ts";
+import type { Photo, PhotoStore, StoredPhoto } from "./ports.ts";
 import {
   accountName,
   accountRow,
@@ -77,10 +77,19 @@ export async function submitEvidence(
   const { timezone, name: ownerName } = accountRow(ctx, accountId);
   // Refuse cheaply before storing anything, then check again at the time
   // the server received the photos, in the transaction that writes.
-  const early = evidenceAcceptance(ctx, accountId, timezone, pactId, photos.length, ctx.clock.now());
+  const now = ctx.clock.now();
+  const early = evidenceAcceptance(ctx, accountId, timezone, pactId, photos.length, now);
   if (!early.ok) return early;
   if (textTooLong(note)) return { ok: false, reason: "text-too-long" };
-  const stored = await Promise.all(photos.map((photo) => photoStore.store(photo)));
+  // It came in time, so judging waits for it.
+  const beingStored = { pactId, date: early.occurrence.date, receivedAt: now };
+  ctx.evidenceBeingStored.add(beingStored);
+  let stored: StoredPhoto[];
+  try {
+    stored = await Promise.all(photos.map((photo) => photoStore.store(photo)));
+  } finally {
+    ctx.evidenceBeingStored.delete(beingStored);
+  }
   const submittedAt = new Date(Math.max(...stored.map((p) => p.receivedAt.getTime())));
   return command((): SubmitEvidenceResult => {
     const acceptance = evidenceAcceptance(ctx, accountId, timezone, pactId, photos.length, submittedAt);

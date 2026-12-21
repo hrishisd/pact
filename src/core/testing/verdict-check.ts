@@ -5,9 +5,10 @@
 // A mismatch fails the test, unless it's a known one listed below with the
 // ticket that fixes it.
 //
-// Two facts it watches for itself: which checks of AnkiWeb are still
-// running, which the core keeps only in memory, and when each bedtime
-// night's first main sleep reached the core. The core stores the latter
+// Three facts it watches for itself: which checks of AnkiWeb are still
+// running and which evidence is still being stored, which the core keeps only
+// in memory, and when each bedtime night's first main sleep reached the core.
+// The core stores the latter
 // (`judgeNights`); the check works it out instead from what Oura gave the
 // core, or for an Apple Health night from the samples uploaded (merged into
 // sessions here, by the spec's rules), so a wrong stored sleep shows as a
@@ -20,7 +21,8 @@ import { createContext, type CoreContext } from "../context.ts";
 import { openWithPragmas, type Db } from "../db.ts";
 import { inTimezone, nightOf, wallClock } from "../night-clock.ts";
 import type { AnkiSource, Clock, OuraSleepPeriod, OuraSource } from "../ports.ts";
-import { ANKI_CHECK_HOLDS_JUDGING_MS } from "../judging.ts";
+import { ANKI_CHECK_HOLDS_JUDGING_MS, EVIDENCE_HOLDS_JUDGING_MS } from "../judging.ts";
+import type { Occurrence } from "../occurrences.ts";
 import { occurrencesOf } from "../rows.ts";
 import {
   dueJudgedFrom,
@@ -78,6 +80,8 @@ export class SourceWatch {
   readonly #ouraCalls = new Map<AccountId, { at: Date; periods: OuraSleepPeriod[] }[]>();
   /** By account: each check of AnkiWeb, and when it was answered (null while it runs). */
   readonly #ankiChecks = new Map<AccountId, AnkiCheckRun[]>();
+  /** Each `submitEvidence` call: its pact, when it was made, and when it was answered (null while it runs). */
+  readonly #submissions: { pactId: string; startedAt: Date; finishedAt: Date | null }[] = [];
   readonly #ticks: Date[] = [];
   /** In order: each tick and each Apple Health upload. */
   readonly #judgings: AppleHealthJudging[] = [];
@@ -128,7 +132,7 @@ export class SourceWatch {
 
   /**
    * Changes whenever what it says may change: a sleep period seen for the
-   * first time, or a check of AnkiWeb started or answered. Calls to Oura that
+   * first time, or a check of AnkiWeb or evidence started or answered. Calls to Oura that
    * bring nothing new, and ticks after every call, change nothing it says.
    */
   version(): string {
@@ -138,12 +142,28 @@ export class SourceWatch {
       return [account, [...seen]];
     });
     const uploads = this.#judgings.filter((judging) => judging.account !== null).length;
-    return JSON.stringify([firstSeen, [...this.#ankiChecks], uploads]);
+    return JSON.stringify([firstSeen, [...this.#ankiChecks], uploads, this.#submissions]);
   }
 
   tick(at: Date): void {
     this.#ticks.push(at);
     this.#judgings.push({ at, account: null, sleep: [], timezones: null });
+  }
+
+  /** A `submitEvidence` call for the pact, made at `startedAt`; call what it returns with when it's answered. */
+  submission(pactId: string, startedAt: Date): (finishedAt: Date) => void {
+    const submission = { pactId, startedAt, finishedAt: null as Date | null };
+    this.#submissions.push(submission);
+    return (finishedAt) => (submission.finishedAt = finishedAt);
+  }
+
+  /** Until when evidence for the pact's occurrence, sent before its due time, held judging it; null if none did. */
+  evidenceHeldUntil(pactId: string, { opensAt, dueAt }: Occurrence): Date | null {
+    const ends = this.#submissions
+      .filter((s) => s.pactId === pactId && s.startedAt >= opensAt && s.startedAt < dueAt)
+      .map((s) => Math.min(s.finishedAt?.getTime() ?? Infinity, s.startedAt.getTime() + EVIDENCE_HOLDS_JUDGING_MS))
+      .filter((end) => end >= dueAt.getTime());
+    return ends.length === 0 ? null : new Date(Math.max(...ends));
   }
 
   /** An upload the core took from `account` at `at`: the sleep samples it keeps and judges by. */
@@ -419,7 +439,9 @@ export class VerdictCheck {
           facts.automatic = { ...facts.automatic, recordedAt: answered ?? facts.automatic.finishedAt };
         }
         const verdict = verdictOf(facts, now);
-        const agreement = agrees(stored, verdict, facts, tickedThrough, now);
+        const heldUntil = this.#watch.evidenceHeldUntil(pact.id, facts.occurrence);
+        if (heldUntil !== null) instants.push(heldUntil.getTime());
+        const agreement = agrees(stored, verdict, facts, tickedThrough, now, heldUntil);
         if (agreement === "waits-for-tick") waitsForTick();
         if (agreement === false) found.push({ pactId: pact.id, date, stored, verdict, facts });
       }
@@ -490,7 +512,9 @@ function storedOf(ctx: CoreContext, pactId: string, date: LocalDate): Stored {
 /**
  * Whether what's stored is the verdict. An occurrence the scheduler judges
  * at its due time (or a bedtime night at its close) isn't judged until a
- * tick reaches that time, so until then nothing stored agrees too.
+ * tick reaches that time, so until then nothing stored agrees too. One past
+ * due that evidence being stored held until `heldUntil` is judged by the
+ * first tick after that, or by a decision.
  */
 function agrees(
   stored: Stored,
@@ -498,10 +522,14 @@ function agrees(
   facts: OccurrenceFacts,
   tickedThrough: Date | null,
   now: Date,
+  heldUntil: Date | null,
 ): boolean | "waits-for-tick" {
   if (!("at" in verdict)) return stored.outcome === null && stored.penalties.length === 0;
   if (stored.outcome === null && stored.penalties.length === 0) {
     const { dueAt, closesAt } = facts.occurrence;
+    if (heldUntil !== null && now >= dueAt && (tickedThrough === null || tickedThrough <= heldUntil)) {
+      return "waits-for-tick";
+    }
     const at = verdict.at.getTime();
     // An Anki day a running check held is judged on the first tick after it's answered.
     const tickJudgesFrom =

@@ -13,7 +13,7 @@ import { endPact } from "./ending.ts";
 import { enqueueMissed, noteAnkiMiss } from "./judging.ts";
 import { isJudged, pactsToJudge, type PactToJudge } from "./occurrence-state.ts";
 import { occurrencesOf } from "./rows.ts";
-import { ankiCheckHolds, occurrenceFacts, verdictOf, type Verdict } from "./verdict.ts";
+import { evidenceHolds, judgingHeld, occurrenceFacts, verdictOf, type Verdict } from "./verdict.ts";
 
 /** What settling changed: the occurrence's stored outcome before, and its verdict now. */
 export interface Transition {
@@ -31,6 +31,8 @@ export interface Transition {
  * this throws, and the command changes nothing. And an Excused one that
  * approved evidence now makes Satisfied (vacation spec, "Judging and money")
  * becomes Satisfied as of the approval; a One-time pact has Ended already.
+ * While evidence received before its due time is still being stored, one past
+ * due isn't judged (`evidenceHolds`): the next tick after judges it.
  *
  * The owner is told whenever this makes an occurrence Missed, except when
  * a rejection judged a Fixed day or One-time occurrence (the rejection's push
@@ -48,6 +50,7 @@ export function settle(ctx: CoreContext, pactId: string, date: LocalDate, now: D
   if (from === "satisfied") return null;
   const facts = occurrenceFacts(ctx, pactId, date);
   if (facts === null) return null;
+  if (from === null && evidenceHolds(ctx, pactId, facts.occurrence, now)) return null;
   const verdict = verdictOf(facts, now);
   if (!("at" in verdict)) return null;
   if (from !== null) {
@@ -144,9 +147,9 @@ export function settleAll(ctx: CoreContext, t: Date): void {
 /**
  * Settles one Camera, Photo or Anki pact's occurrences due by `t`, from where
  * judging got to. An Anki day still not judged is Missed then, with the
- * last check that counted for it, unless a check that started before its
- * due time is still running: judging stops there, and a later tick judges
- * it once the check is recorded.
+ * last check that counted for it. Judging stops at an occurrence something
+ * holds (`judgingHeld`: evidence still being stored, or a check of AnkiWeb
+ * still running), and a later tick judges it.
  */
 export function settlePactDueBy(ctx: CoreContext, pact: PactToJudge, t: Date): void {
   if (isBedtimeKind(pact.evidence_kind)) return;
@@ -160,13 +163,9 @@ export function settlePactDueBy(ctx: CoreContext, pact: PactToJudge, t: Date): v
   for (const occurrence of due) {
     waiting ||= occurrences.between(addDays(behind, 1), addDays(occurrence.date, -1)).length > 0;
     behind = occurrence.date;
-    const isAnki = pact.evidence_kind === "anki";
-    if (isAnki && !isJudged(ctx, pact.id, occurrence.date)) {
-      if (ankiCheckHolds(ctx, pact.id, occurrence.date, t)) break;
-      if (settle(ctx, pact.id, occurrence.date, t)?.to.kind === "missed") noteAnkiMiss(ctx, pact, occurrence);
-    } else {
-      settle(ctx, pact.id, occurrence.date, t);
-    }
+    if (!isJudged(ctx, pact.id, occurrence.date) && judgingHeld(ctx, pact.id, occurrence, t)) break;
+    const settled = settle(ctx, pact.id, occurrence.date, t);
+    if (pact.evidence_kind === "anki" && settled?.to.kind === "missed") noteAnkiMiss(ctx, pact, occurrence);
     if (!waiting) through = occurrence.date;
   }
   if (through !== null) ctx.db.prepare(`UPDATE pact SET judged_through = ? WHERE id = ?`).run(through, pact.id);

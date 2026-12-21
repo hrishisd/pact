@@ -184,6 +184,7 @@ export function scenario(): Scenario {
           // The verdict check works out Apple Health nights from the uploads it saw. Other
           // commands don't read the clock here: a test may fail its nth read.
           const calledAt = prop === "uploadAppleHealth" ? clock.now() : null;
+          const submitted = prop === "submitEvidence" ? watch.submission(args[0] as string, clock.current) : null;
           const result = value.apply(view, args);
           if (!(result instanceof Promise)) return result;
           if (calledAt !== null) {
@@ -193,7 +194,10 @@ export function scenario(): Scenario {
             );
           }
           return result
-            .finally(() => core.deliveriesSettled())
+            .finally(() => {
+              submitted?.(clock.current);
+              return core.deliveriesSettled();
+            })
             .then((value: unknown) => {
               verdicts.check();
               return value;
