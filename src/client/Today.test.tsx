@@ -715,6 +715,35 @@ describe("Today's headings", () => {
     expect((await card("Swim")).textContent).toContain("$7");
   });
 
+  test("a bedtime pact's night says when to be in bed, and counts in Must do's total", async () => {
+    stubApi({
+      today: answers({
+        ...TODAY,
+        sections: [
+          {
+            kind: "must-do",
+            cards: [
+              {
+                kind: "automatic",
+                pactId: "bed",
+                name: "Bed",
+                amountCents: 800,
+                editWindowClosesAt: null,
+                occurrenceDate: "2026-01-05",
+                dueAt: "2026-01-06T05:30:00Z",
+                inBedBy: "00:30",
+              },
+            ],
+            totalCents: 800,
+          },
+        ],
+      }),
+    });
+    renderToday();
+    expect(await underHeading("Must do today")).toEqual({ names: ["Bed"], total: "$8" });
+    expect((await card("Bed")).textContent).toContain("In bed by 12:30am");
+  });
+
   test("a week with no spare days says which days it needs, and how short it falls at best", async () => {
     const week = (pactId: string, name: string, daysLeft: number, spareDays: number): Json<TodayToDoCard> => ({
       kind: "evidence",

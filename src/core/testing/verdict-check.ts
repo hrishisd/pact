@@ -8,8 +8,7 @@
 // Three facts it watches for itself: which checks of AnkiWeb are still
 // running and which evidence is still being stored, which the core keeps only
 // in memory, and when each bedtime night's first main sleep reached the core.
-// The core stores the latter
-// (`judgeNights`); the check works it out instead from what Oura gave the
+// The core stores the last (`judgeNights`); the check works it out instead from what Oura gave the
 // core, or for an Apple Health night from the samples uploaded (merged into
 // sessions here, by the spec's rules), so a wrong stored sleep shows as a
 // mismatch too.
