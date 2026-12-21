@@ -423,3 +423,21 @@ test("the dev stand-in answers 'disconnected' while its file says AnkiWeb refuse
   expect(await dev.decks(owner.id)).toEqual({ ok: false, reason: "disconnected" });
   expect(await dev.deckCounts(owner.id, ["1"])).toEqual({ ok: false, reason: "disconnected" });
 });
+
+test("a Python that exits without reading its request fails the check, not the server", async () => {
+  const s = scenario();
+  const owner = await s.signIn("owner");
+  const adapter = ankiAdapter(
+    s.dbPath,
+    { tokenKey: TOKEN_KEY, collectionsDir: join(s.dbPath, "..", "anki") },
+    s.clock,
+    // `false` exits at once; the password is more than a pipe holds, so writing it fails (EPIPE).
+    { python: "false", log: (line) => s.logs.push(line), raiseOperatorAlert: s.operatorAlerts.raise },
+  );
+  onTestFinished(() => adapter.close());
+
+  expect(await adapter.login(owner.id, "owner@example.test", "x".repeat(1024 * 1024))).toEqual({
+    ok: false,
+    reason: "unreachable",
+  });
+});
