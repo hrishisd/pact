@@ -191,6 +191,22 @@ export interface NewPact {
   reviewerIds: AccountId[];
 }
 
+/** A pact to create, with the id its sender made for it. */
+export interface PactToCreate extends NewPact {
+  /**
+   * Optional: a UUID the pact is to have. Sending the same id again, as after
+   * a lost answer, makes no second pact. Left out, the core makes one.
+   */
+  id?: string;
+}
+
+/**
+ * The id sent for a new pact or payment is one it can't have: another
+ * account's, or a different kind of thing's. The app's own ids are random, so
+ * never one of these.
+ */
+export type InvalidId = "invalid-id";
+
 export type CreatePactRefusal =
   /** An Oura Ring pact needs the owner's Oura connection first. */
   | "oura-not-connected"
@@ -242,7 +258,7 @@ export type CreatePactRefusal =
 /** The most reminders a pact can have. */
 export const MAX_REMINDERS = 5;
 
-export type CreatePactResult = { ok: true; pactId: string } | { ok: false; reason: CreatePactRefusal };
+export type CreatePactResult = { ok: true; pactId: string } | { ok: false; reason: CreatePactRefusal | InvalidId };
 
 export type EditPactRefusal =
   | CreatePactRefusal
@@ -1490,6 +1506,8 @@ export interface LedgerSummary {
 
 /** A payment the owner made to a recipient outside the app, to record with its screenshot. */
 export interface NewPayment {
+  /** Optional: a UUID the payment is to have, as for a pact (`PactToCreate.id`). */
+  id?: string;
   /** One of the owner's recipients. */
   recipientId: string;
   /** In US cents: a positive whole number. */
@@ -1507,6 +1525,7 @@ export type RecordPaymentRefusal =
   | "no-screenshot"
   /** More than what's owed less payments awaiting approval: the ledger would go below zero. */
   | "payment-exceeds-owed"
+  | InvalidId
   | TextTooLong;
 
 export type RecordPaymentResult = { ok: true; paymentId: string } | { ok: false; reason: RecordPaymentRefusal };

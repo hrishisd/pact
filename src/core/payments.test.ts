@@ -162,6 +162,52 @@ describe("a refused payment", () => {
   });
 });
 
+describe("recording a payment again with the same id, as after a lost answer", () => {
+  const id = "3f0c2a52-6d0e-4b7f-9a55-0d6f1c2b3a4e";
+
+  test("answers as the first time, records and stores nothing, and tells the reviewers once", async () => {
+    const s = scenario();
+    const { owner, reviewer, sam } = await fifteenOwed(s);
+    const payment = { id, recipientId: sam.id, amountCents: 1000 };
+    const recorded = { ok: true, paymentId: id };
+
+    expect(await owner.recordPayment(payment, photo())).toEqual(recorded);
+    // A second $10 is more than the $5 still payable, so this would be refused as a new payment.
+    expect(await owner.recordPayment(payment, photo())).toEqual(recorded);
+
+    expect(owner.ledgers()).toEqual([expect.objectContaining({ awaitingCents: 1000, awaitingCount: 1 })]);
+    expect(s.photoStore.photoIds).toHaveLength(1);
+    expect(s.notifier.sentTo(reviewer, "review-item")).toHaveLength(1);
+  });
+
+  test("while the first is still storing its screenshot, records one payment", async () => {
+    const s = scenario();
+    const { owner, sam } = await fifteenOwed(s);
+    const payment = { id, recipientId: sam.id, amountCents: 500 };
+
+    const results = await Promise.all([owner.recordPayment(payment, photo()), owner.recordPayment(payment, photo())]);
+
+    expect(results).toEqual([
+      { ok: true, paymentId: id },
+      { ok: true, paymentId: id },
+    ]);
+    expect(owner.ledgers()).toEqual([expect.objectContaining({ awaitingCents: 500, awaitingCount: 1 })]);
+  });
+
+  test("an id another account's payment or another kind of item has is refused, and changes nothing", async () => {
+    const s = scenario();
+    const { owner, reviewer, gym, sam } = await fifteenOwed(s);
+    ok(await owner.recordPayment({ id, recipientId: sam.id, amountCents: 1000 }, photo()));
+    const refused = { ok: false, reason: "invalid-id" };
+
+    expect(await reviewer.recordPayment({ id, recipientId: sam.id, amountCents: 500 }, photo())).toEqual(refused);
+    expect(await owner.recordPayment({ id: gym, recipientId: sam.id, amountCents: 500 }, photo())).toEqual(refused);
+
+    expect(owner.ledgers()).toEqual([expect.objectContaining({ awaitingCents: 1000, awaitingCount: 1 })]);
+    expect(s.photoStore.photoIds).toHaveLength(1);
+  });
+});
+
 describe("a recorded payment", () => {
   test("is a review item for each reviewer of any of the owner's pacts with that recipient, once each", async () => {
     const s = scenario();

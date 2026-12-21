@@ -322,6 +322,14 @@ export class World {
     return result;
   }
 
+  /** Runs a command that did `result` again with the id it made: the same answer, and nothing changes. */
+  private async sendAgain(who: AccountHandle, call: string, result: object, run: () => Promise<object>): Promise<void> {
+    const shown = () => ({ pacts: who.pacts(), ledgers: who.ledgers() });
+    const before = shown();
+    const again = await this.command(who, call, run);
+    this.checks.changedNothing(call, { answer: result, ...before }, { answer: again, ...shown() });
+  }
+
   nextName(): string {
     return `P${++this.#names}`;
   }
@@ -395,6 +403,12 @@ export class World {
         const result = await this.command(who, `createPact(${describe(pact)})`, () => who.createPact(pact));
         this.checks.createdAsPreviewed(who, pact, preview, result);
         if (!result.ok) return;
+        // Sometimes sent again, as after a lost answer.
+        if ((b >>> 12) % 8 === 0) {
+          await this.sendAgain(who, `createPact(${pact.name} again)`, result, () =>
+            who.createPact({ ...pact, id: result.pactId }),
+          );
+        }
         // Sometimes straight on, in its edit window: evidence, then an edit or a delete.
         const then = (a >>> 12) % 10;
         if (then < 3 && isPhotoKind(pact.evidenceKind)) {
@@ -677,6 +691,12 @@ export class World {
           () => who.recordPayment({ recipientId: ledger.recipientId, amountCents }, screenshot),
         );
         this.checks.paidWhatIsPayable(ledger, amountCents, result);
+        // Sometimes sent again, as after a lost answer.
+        if (result.ok && (d >>> 8) % 4 === 0) {
+          await this.sendAgain(who, `recordPayment(${ledger.name}, ${amountCents}c again)`, result, () =>
+            who.recordPayment({ id: result.paymentId, recipientId: ledger.recipientId, amountCents }, screenshot),
+          );
+        }
         return;
       }
       case "sleep": {

@@ -19,6 +19,7 @@ import type {
   FirstOccurrenceResult,
   LocalDate,
   NewPact,
+  PactToCreate,
   PactResult,
   PactSummary,
   PactTerms,
@@ -82,19 +83,24 @@ import {
   reviewersOf,
   scheduleOf,
   selectRecipients,
+  sentId,
   type PactRow,
 } from "./rows.ts";
 import { todayKeeps } from "./change-requests.ts";
 import { tripAhead } from "./trips.ts";
 import type { waitingFor } from "./waiting.ts";
 
-export function createPact(ctx: CoreContext, accountId: AccountId, pact: NewPact): CreatePactResult {
+export function createPact(ctx: CoreContext, accountId: AccountId, pact: PactToCreate): CreatePactResult {
   const { timezone } = accountRow(ctx, accountId);
+  // Before the terms: what was created may be refused by now.
+  const sent = sentId(ctx, "pact", accountId, pact.id);
+  if (sent === "taken") return { ok: false, reason: "invalid-id" };
+  if (sent === "done") return { ok: true, pactId: pact.id! };
   const now = ctx.clock.now();
   const checked = checkedPact(ctx, accountId, timezone, pact, now);
   if (!checked.ok) return checked;
 
-  const id = ctx.newId();
+  const id = pact.id ?? ctx.newId();
   const times = timesOf(checked.terms);
   ctx.db
     .prepare(

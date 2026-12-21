@@ -30,6 +30,7 @@ import {
   APPLE_HEALTH_MAX_BODY_BYTES,
   APPLE_HEALTH_MAX_LINES,
   PAYMENT_AMOUNT_FIELD,
+  PAYMENT_ID_FIELD,
   PAYMENT_NOTE_FIELD,
   type AcceptInviteResponse,
   type AcceptMissResponse,
@@ -809,6 +810,22 @@ describe("pacts", () => {
     const refused = { ok: false, reason: "edit-window-closed" };
     expect((await owner.put(late, pact)).body).toEqual(refused);
     expect((await owner.delete(late)).body).toEqual(refused);
+  });
+
+  test("an owner creates a pact with an id of their own, and sent again it makes no second one", async () => {
+    const { owner, core, pact } = await ownerWithFriend();
+    const id = "3f0c2a52-6d0e-4b7f-9a55-0d6f1c2b3a4e";
+
+    for (const malformed of ["gym", id.toUpperCase(), `${id}\n`, 7, null]) {
+      expect(await owner.post(API_PATHS.pacts, { ...pact, id: malformed })).toEqual({
+        status: 400,
+        body: { error: "invalid-request" },
+      });
+    }
+    const created = { status: 200, body: { ok: true, pactId: id } satisfies CreatePactResponse };
+    expect(await owner.post(API_PATHS.pacts, { ...pact, id })).toEqual(created);
+    expect(await owner.post(API_PATHS.pacts, { ...pact, id })).toEqual(created);
+    expect(core.pacts()).toHaveLength(1);
   });
 
   test("an owner creates a Camera pact and sees it on Today, in Pacts and on its page, as the core has it", async () => {
@@ -1976,9 +1993,10 @@ describe("payments", () => {
   const record = (
     account: Account,
     recipientId: string,
-    { amountCents, note, photos }: { amountCents?: string; note?: string; photos: (File | string)[] },
+    { id, amountCents, note, photos }: { id?: string; amountCents?: string; note?: string; photos: (File | string)[] },
   ) =>
     account.postForm(API_PATHS.payments(recipientId), [
+      ...(id !== undefined ? [[PAYMENT_ID_FIELD, id] as const] : []),
       ...(amountCents !== undefined ? [[PAYMENT_AMOUNT_FIELD, amountCents] as const] : []),
       ...(note !== undefined ? [[PAYMENT_NOTE_FIELD, note] as const] : []),
       ...photos.map((photo) => [EVIDENCE_PHOTO_FIELD, photo] as const),
@@ -2121,6 +2139,22 @@ describe("payments", () => {
     expect((await record(owner, sam, { amountCents: "500", photos: [jpeg(MAX_PHOTO_BYTES)] })).body).toMatchObject({
       ok: true,
     });
+  });
+
+  test("a payment sent again with its id is recorded once; an id that isn't a UUID is an invalid request", async () => {
+    const { s, owner, core, sam } = await ownerWithFifteenOwed();
+    const id = "3f0c2a52-6d0e-4b7f-9a55-0d6f1c2b3a4e";
+    const payment = { amountCents: "1000", photos: [jpeg()] };
+
+    expect(await record(owner, sam, { ...payment, id: "ten" })).toEqual({
+      status: 400,
+      body: { error: "invalid-request" },
+    });
+    const recorded = { status: 200, body: { ok: true, paymentId: id } satisfies RecordPaymentResponse };
+    expect(await record(owner, sam, { ...payment, id })).toEqual(recorded);
+    expect(await record(owner, sam, { ...payment, id })).toEqual(recorded);
+    expect(core.ledgers()).toEqual([expect.objectContaining({ awaitingCents: 1000, awaitingCount: 1 })]);
+    expect(s.photoStore.photoIds).toHaveLength(1);
   });
 
   test("an amount that's missing or not a number is an invalid request", async () => {

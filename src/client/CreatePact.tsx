@@ -42,6 +42,7 @@ import {
   type FormStep,
   type Problem,
 } from "./pact-form-steps.tsx";
+import { useSendId } from "./send-id.ts";
 import { TermsList } from "./terms-list.tsx";
 import { LoadedFound, useLoad, useNow, useSend } from "./ui.tsx";
 
@@ -180,6 +181,7 @@ export function CreatePact({
       : stepProblem(step, form);
   const update = (change: Partial<Form>) => setForm((f) => ({ ...f, ...change }));
 
+  const idFor = useSendId();
   const {
     busy: creating,
     error: createError,
@@ -196,7 +198,8 @@ export function CreatePact({
         if (result.reason === "edit-window-closed") setWindowClosed(true);
         return problemText(result.reason, form);
       }
-      const result = await api.createPact({ evidenceKind: form.kind, ...terms });
+      const pact = { evidenceKind: form.kind, ...terms };
+      const result = await api.createPact({ id: idFor(JSON.stringify(pact)), ...pact });
       if (!result.ok) return problemText(result.reason, form);
       onCreated(result.pactId, terms.name);
     },

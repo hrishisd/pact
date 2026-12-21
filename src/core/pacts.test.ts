@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { NewPact } from "../shared/types.ts";
 import { ankiPact, ownerWithAnki } from "./testing/anki-pact.ts";
 import { bedtimePact } from "./testing/bedtime-pact.ts";
-import { cameraPact, MON_WED_FRI, ownerWithReviewers } from "./testing/camera-pact.ts";
+import { cameraPact, MON_WED_FRI, ownerWithReviewers, photo } from "./testing/camera-pact.ts";
 import { scenario, type AccountHandle } from "./testing/scenario.ts";
 import { ok } from "./testing/queries.ts";
 
@@ -45,6 +45,42 @@ describe("creating a pact", () => {
         excuseWindowsClose: [],
       },
     });
+  });
+});
+
+describe("creating a pact again with the same id, as after a lost answer", () => {
+  const id = "3f0c2a52-6d0e-4b7f-9a55-0d6f1c2b3a4e";
+
+  test("answers as the first time and writes nothing, even once the terms would be refused", async () => {
+    const s = scenario();
+    const { owner, reviewer, sam } = await ownerWithReviewers(s);
+    const pact = { ...gymPact(sam.id, reviewer), id };
+    const created = { ok: true, pactId: id };
+
+    expect(await owner.createPact(pact)).toEqual(created);
+    const before = owner.pacts();
+    expect(await owner.createPact(pact)).toEqual(created);
+    expect(await owner.createPact({ ...pact, name: "" })).toEqual(created);
+
+    expect(owner.pacts()).toEqual(before);
+  });
+
+  test("an id another account's pact or another kind of item has is refused, and changes nothing", async () => {
+    const s = scenario();
+    const { owner, reviewer, second, sam } = await ownerWithReviewers(s);
+    const pact = { ...gymPact(sam.id, reviewer), id };
+    ok(await owner.createPact(pact));
+    const theirs = ok(await reviewer.addRecipient({ name: "Food bank" }));
+    const refused = { ok: false, reason: "invalid-id" };
+
+    // Refused before its terms are looked at.
+    expect(await second.createPact(pact)).toEqual(refused);
+    expect(await reviewer.createPact({ ...gymPact(theirs.recipient.id, owner), id })).toEqual(refused);
+    const { evidenceId } = ok(await owner.submitEvidence(id, [photo()]));
+    expect(await owner.createPact({ ...pact, id: evidenceId })).toEqual(refused);
+
+    expect(owner.pacts()).toEqual([expect.objectContaining({ id, name: "Gym" })]);
+    expect(reviewer.pacts()).toEqual([]);
   });
 });
 

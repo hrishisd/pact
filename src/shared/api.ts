@@ -49,6 +49,7 @@ import type {
   NewExcuse,
   NewPact,
   NewPayment,
+  PactToCreate,
   NewRecipient,
   NotificationSetting,
   NotificationSettingState,
@@ -304,6 +305,9 @@ export const EVIDENCE_PHOTO_FIELD = "photo";
 /** The evidence form's optional note field. */
 export const EVIDENCE_NOTE_FIELD = "note";
 
+/** The payment form's field for the id the client made for the payment, a UUID; optional. */
+export const PAYMENT_ID_FIELD = "id";
+
 /** The payment form's field for the amount paid, in US cents, as decimal digits (e.g. "1000" for $10). */
 export const PAYMENT_AMOUNT_FIELD = "amountCents";
 
@@ -343,7 +347,7 @@ export type AddRecipientRequest = NewRecipient;
 export type AddRecipientResponse = Json<AddRecipientResult>;
 
 /** POST /api/pacts */
-export type CreatePactRequest = NewPact;
+export type CreatePactRequest = PactToCreate;
 export type CreatePactResponse = Json<CreatePactResult>;
 
 /** PUT /api/pacts/:id: an edit in the pact's edit window. */
@@ -515,11 +519,12 @@ export type LedgerResponse = Json<LedgerResult>;
 
 /**
  * POST /api/ledgers/:recipientId/payments: multipart form data with the
- * amount in PAYMENT_AMOUNT_FIELD, an optional PAYMENT_NOTE_FIELD, and the
- * screenshot as one `photo` file. A screenshot over MAX_PHOTO_BYTES is a 400
- * "photo-too-large"; an amount that isn't a number, a field of the wrong
- * kind, more than one `photo`, or a type outside PHOTO_CONTENT_TYPES is a
- * 400 "invalid-request". The core's refusals, "no-screenshot" and
+ * amount in PAYMENT_AMOUNT_FIELD, an optional PAYMENT_NOTE_FIELD, the
+ * payment's id in PAYMENT_ID_FIELD, and the screenshot as one `photo` file.
+ * A screenshot over MAX_PHOTO_BYTES is a 400 "photo-too-large"; an amount
+ * that isn't a number, an id that isn't a UUID, a field of the wrong kind,
+ * more than one `photo`, or a type outside PHOTO_CONTENT_TYPES is a 400
+ * "invalid-request". The core's refusals, "no-screenshot" and
  * "invalid-amount" (say, a fraction of a cent) included, are 200s.
  */
 export type RecordPaymentRequest = Omit<NewPayment, "recipientId">;

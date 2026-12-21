@@ -8,6 +8,7 @@ import { MAX_TEXT_CHARS, type LedgerSummary, type RecordPaymentRefusal } from ".
 import { api, TEXT_TOO_LONG_TEXT, uploadFailureText } from "./api.ts";
 import { centsInputText, money, parseCents } from "./format.ts";
 import { usePhotoPicks } from "./photos.ts";
+import { useSendId } from "./send-id.ts";
 import { Sheet, useSend } from "./ui.tsx";
 
 /** The Record a payment sheet for one ledger. The amount starts at the core's `suggestedPaymentCents`. */
@@ -24,9 +25,11 @@ export function RecordPaymentSheet({
   const { payableCents } = ledger;
   const [amount, setAmount] = useState(() => centsInputText(ledger.suggestedPaymentCents));
   const [note, setNote] = useState("");
+  const idFor = useSendId();
   const { busy, error, setError, run } = useSend(
     async (payment: RecordPaymentRequest, screenshotBlob: Blob) => {
-      const result = await api.recordPayment(ledger.recipientId, payment, screenshotBlob);
+      const id = idFor(payment.amountCents, payment.note, screenshotBlob);
+      const result = await api.recordPayment(ledger.recipientId, { id, ...payment }, screenshotBlob);
       if (!result.ok) {
         return result.reason === "payment-exceeds-owed" ? overLimitText(ledger) : REFUSAL_TEXT[result.reason];
       }
@@ -111,6 +114,7 @@ const REFUSAL_TEXT: Record<Exclude<RecordPaymentRefusal, "payment-exceeds-owed">
   "recipient-not-found": "This ledger wasn't found.",
   "invalid-amount": "Enter an amount above $0.",
   "no-screenshot": "Choose a screenshot of the payment.",
+  "invalid-id": "Something went wrong. Close this and record the payment again.",
   "text-too-long": TEXT_TOO_LONG_TEXT,
 };
 

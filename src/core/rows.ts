@@ -126,6 +126,29 @@ export function ownPact(ctx: CoreContext, ownerId: AccountId, pactId: string): P
   return ctx.one<PactRow>(`SELECT * FROM pact WHERE id = ? AND owner_account_id = ?`, pactId, ownerId);
 }
 
+/**
+ * What the id sent for a new `table` row of `ownerId`'s is: "done" when the
+ * row is there, so the command already ran and its answer was lost; "taken"
+ * when anything else has it, since a review item is looked up by its id alone,
+ * whatever its kind; else, or with none sent, "free".
+ */
+export function sentId(
+  ctx: CoreContext,
+  table: "pact" | "payment",
+  ownerId: AccountId,
+  id: string | undefined,
+): "done" | "taken" | "free" {
+  if (id === undefined) return "free";
+  if (ctx.one(`SELECT 1 FROM ${table} WHERE id = ? AND owner_account_id = ?`, id, ownerId)) return "done";
+  const taken = ctx.one(
+    `SELECT 1 FROM (SELECT id FROM pact UNION ALL SELECT id FROM payment UNION ALL SELECT id FROM evidence
+                    UNION ALL SELECT id FROM excuse UNION ALL SELECT id FROM change_request UNION ALL SELECT id FROM vacation)
+     WHERE id = ?`,
+    id,
+  );
+  return taken ? "taken" : "free";
+}
+
 /** The terms the pact's occurrence dated `date` follows: those in force when it opened. */
 export function termsOn(ctx: CoreContext, pactId: string, date: LocalDate): DatedTerms {
   const columns = `description, schedule, in_bed_by, due_by, penalty_cents, recipient_id, anki_deck_id`;

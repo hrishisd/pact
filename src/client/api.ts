@@ -14,6 +14,7 @@ import {
   TIMEZONE_SIGN_IN_KEY,
   APP_PATHS,
   PAYMENT_AMOUNT_FIELD,
+  PAYMENT_ID_FIELD,
   PAYMENT_NOTE_FIELD,
   type AcceptExcuseRejectionResponse,
   type AcceptVacationRejectionResponse,
@@ -357,6 +358,7 @@ export const api = {
   /** `screenshot` is already shrunk (photos.ts). */
   recordPayment: (recipientId: string, payment: RecordPaymentRequest, screenshot: Blob) => {
     const form = new FormData();
+    if (payment.id !== undefined) form.append(PAYMENT_ID_FIELD, payment.id);
     form.append(PAYMENT_AMOUNT_FIELD, String(payment.amountCents));
     if (payment.note !== undefined) form.append(PAYMENT_NOTE_FIELD, payment.note);
     form.append(EVIDENCE_PHOTO_FIELD, screenshot, "screenshot.jpg");
