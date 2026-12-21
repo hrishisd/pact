@@ -1152,12 +1152,13 @@ describe("evidence", () => {
       const response = await s.request(API_PATHS.photo(second!), { cookie });
       expect(response.status).toBe(200);
       expect(response.headers.get("Content-Type")).toBe("image/jpeg");
-      expect(response.headers.get("Cache-Control")).toBe("private");
+      expect(response.headers.get("Cache-Control")).toBe("private, max-age=31536000, immutable");
       expect(new Uint8Array(await response.arrayBuffer())).toEqual(new Uint8Array(5).fill(2));
     }
     for (const path of [API_PATHS.photo(first!), API_PATHS.photo("no-such-photo")]) {
       const response = await s.request(path, { cookie: stranger.cookie });
       expect(response.status).toBe(404);
+      expect(response.headers.get("Cache-Control")).toBeNull();
       expect(await response.json()).toEqual({ error: "not-found" });
     }
   });

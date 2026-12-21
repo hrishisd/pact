@@ -769,7 +769,8 @@ export function createApp({
     if (!result.ok) return apiError(c, 404, "not-found");
     return c.body(result.photo.bytes as Uint8Array<ArrayBuffer>, 200, {
       "Content-Type": result.photo.contentType,
-      "Cache-Control": "private",
+      // A photo's id is random and its bytes never change.
+      "Cache-Control": "private, max-age=31536000, immutable",
       "X-Content-Type-Options": "nosniff",
     });
   });
