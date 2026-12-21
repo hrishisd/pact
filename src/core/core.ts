@@ -638,6 +638,8 @@ class Core implements PactCore {
   readonly #raiseOperatorAlert: RaiseOperatorAlert;
   /** Outbox deliveries run one at a time, in this chain. */
   #delivery: Promise<void> = Promise.resolve();
+  /** Whether the last delivery in the chain is still waiting to start. */
+  #deliveryWaiting = false;
   /** The email pass running, if any: at most one at a time, apart from `#delivery`. */
   #emailPass: Promise<void> | null = null;
   /**
@@ -687,15 +689,20 @@ class Core implements PactCore {
       })
       .immediate();
     afterCommit?.(result);
-    void this.#deliverOutbox();
+    this.#deliverOutbox();
     return result;
   }
 
-  #deliverOutbox(): Promise<void> {
+  #deliverOutbox(): void {
+    // One still waiting reads the outbox when it starts, so it takes this command's rows too.
+    if (this.#deliveryWaiting) return;
+    this.#deliveryWaiting = true;
     this.#delivery = this.#delivery
-      .then(() => deliverPending(this.#ctx, this.#notifier, (recipient) => reviewQueue(this.#ctx, recipient).length))
+      .then(() => {
+        this.#deliveryWaiting = false;
+        return deliverPending(this.#ctx, this.#notifier, (recipient) => reviewQueue(this.#ctx, recipient).length);
+      })
       .catch((error: unknown) => this.#ctx.log(`outbox delivery stopped, will retry: ${String(error)}`));
-    return this.#delivery;
   }
 
   /** Starts an email pass unless one is running. Only the tick calls it, and doesn't wait for it. */
