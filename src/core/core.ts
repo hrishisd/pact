@@ -356,7 +356,8 @@ export interface AccountView {
   /**
    * The owner asks to end an Active pact past its edit window: a change
    * request. Approved, the pact Ends once the occurrence (or week) open then
-   * closes, or at once with none open, and makes no more occurrences; its judged occurrences and penalties stay. A refusal changes nothing.
+   * closes, or at once with none open, and makes no more occurrences; its
+   * judged occurrences and penalties stay. A refusal changes nothing.
    */
   requestEnd(pactId: string, note?: string): Promise<RequestEndResult>;
   /** A change request's page, for its owner. Someone else's, or none, is not found. */
@@ -523,7 +524,8 @@ export interface AccountView {
    * requests, evidence and excuses for pacts it reviews, vacations it's a
    * decider of, and payments to a recipient of any pact it reviews. Change
    * requests first, then the rest oldest first, by when the evidence was
-   * submitted, the excuse or vacation filed or the payment recorded. Items waiting on the owner's reply are left out.
+   * submitted, the excuse or vacation filed or the payment recorded. Items
+   * waiting on the owner's reply are left out.
    */
   reviewQueue(): ReviewItem[];
   /**
@@ -543,8 +545,7 @@ export interface AccountView {
    * judged yet are judged as usual, and the owner gets a rejected-excuse alert.
    * For a change request, approval applies its terms from the first
    * occurrence not open yet, or ends the pact once the one open closes (at
-   * once with none open); rejection leaves the
-   * terms as they are.
+   * once with none open); rejection leaves the terms as they are.
    */
   decide(itemId: string, decision: ReviewDecision): Promise<DecideResult>;
   /**

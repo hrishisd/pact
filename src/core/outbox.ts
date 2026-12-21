@@ -69,8 +69,8 @@ type EmailKind = "daily-summary";
 const GIVE_UP_MS = 24 * 60 * 60 * 1000;
 
 /**
- * How late a reminder is still sent: one the scheduler reaches later than
- * this after its time is dropped, and one that fails for this long is given up.
+ * How late the scheduler still queues a reminder after its time, and how long
+ * a queued one is then retried before it's given up.
  */
 export const REMINDER_LATE_MS = 15 * 60 * 1000;
 

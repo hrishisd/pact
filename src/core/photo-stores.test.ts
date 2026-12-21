@@ -144,19 +144,6 @@ describe("R2 photo store", () => {
     await expect(store.store(JPEG)).rejects.toThrow(/403/);
   });
 
-  test("a store or a fetch that takes too long is abandoned", async () => {
-    // Answers only by rejecting once the request's signal aborts.
-    const hanging = (_request: Request, { signal }: { signal: AbortSignal }) =>
-      new Promise<Response>((_resolve, reject) => signal.addEventListener("abort", () => reject(signal.reason)));
-    const store = r2PhotoStore(BUCKET, new FakeClock(MONDAY_6PM), hanging, 20);
-
-    // The timeout itself, not some other failure on the way.
-    await expect(store.store(JPEG)).rejects.toMatchObject({ name: "TimeoutError" });
-    await expect(store.fetch("00000000-0000-4000-8000-000000000000")).rejects.toMatchObject({
-      name: "TimeoutError",
-    });
-  });
-
   test("a store R2 never answers, or a fetch whose body stops halfway, is abandoned even after a garbage collection", async () => {
     const endpoint = await hangingServer((request, response) => {
       if (request.method === "GET") response.writeHead(200, { "content-length": "100" }).write("half");

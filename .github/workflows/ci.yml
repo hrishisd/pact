@@ -48,33 +48,29 @@ jobs:
     needs: [test, e2e]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    concurrency: deploy-production
+    concurrency:
+      group: deploy-production
+      queue: max # by default a later arrival cancels the one waiting, even if that is main's tip
     steps:
       - uses: actions/checkout@v7
-      # A slower or re-run older commit must not replace a newer one, so only main's tip deploys.
-      # Checked here, not in the job's `if`: main can move on while this job waits its turn.
-      - id: main
-        run: |
-          tip=$(git ls-remote --exit-code origin refs/heads/main)
-          if [[ "$tip" == "$GITHUB_SHA"* ]]; then
-            echo "is-tip=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::Not deployed: main has moved on from $GITHUB_SHA."
-          fi
-      - if: steps.main.outputs.is-tip
-        uses: superfly/flyctl-actions/setup-flyctl@master
+      - uses: superfly/flyctl-actions/setup-flyctl@master
       # Only for the check below, which needs no dependencies. If this fails the check warns.
-      - if: steps.main.outputs.is-tip
-        uses: actions/setup-node@v7
+      - uses: actions/setup-node@v7
         continue-on-error: true
         with:
           node-version-file: .nvmrc
       # Blocks only on a definitely missing variable; can't list secrets? It warns, read the log.
-      - if: steps.main.outputs.is-tip
-        run: scripts/check-fly-secrets.sh fly.toml timeout 60 flyctl secrets list -a pact-hrishisd --json
+      - run: scripts/check-fly-secrets.sh fly.toml timeout 60 flyctl secrets list -a pact-hrishisd --json
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
-      - if: steps.main.outputs.is-tip
-        run: flyctl deploy --remote-only --build-arg PACT_COMMIT=${{ github.sha }}
+      # Only main's tip deploys: a slower or re-run older commit must not replace a newer one.
+      # Checked here, not in the job's `if`: main can move on while this job waits its turn.
+      - run: |
+          tip=$(git ls-remote --exit-code origin refs/heads/main)
+          if [[ "$tip" == "$GITHUB_SHA"* ]]; then
+            flyctl deploy --remote-only --build-arg PACT_COMMIT="$GITHUB_SHA"
+          else
+            echo "::notice::Not deployed: main has moved on from $GITHUB_SHA."
+          fi
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}

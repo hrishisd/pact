@@ -376,11 +376,6 @@ function billsOf(ctx: CoreContext, ownerId: AccountId, recipientId: string): Bil
     ownerId,
     recipientId,
   );
-  // Parsed once, not once a bill.
-  const payments = approved.map((payment) => ({
-    cents: payment.amount_cents,
-    approvedAt: Date.parse(payment.decided_at),
-  }));
   let owedBeforeCents = 0;
   return bills.map((bill) => {
     const penalties = ctx.all<{
@@ -388,9 +383,9 @@ function billsOf(ctx: CoreContext, ownerId: AccountId, recipientId: string): Bil
       amount_cents: number;
     }>(`SELECT id, amount_cents FROM penalty WHERE bill_id = ?`, bill.id);
     const dueAt = new Date(bill.due_at);
-    const approvedByDueCents = payments
-      .filter((payment) => payment.approvedAt <= dueAt.getTime())
-      .reduce((total, payment) => total + payment.cents, 0);
+    const approvedByDueCents = approved
+      .filter((payment) => payment.decided_at <= bill.due_at)
+      .reduce((total, payment) => total + payment.amount_cents, 0);
     const joinedSpell = approvedByDueCents < owedBeforeCents;
     let unpaidCents = 0;
     let uncoveredCents = 0;
