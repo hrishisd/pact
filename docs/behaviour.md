@@ -111,7 +111,7 @@ Known bugs are marked **Known bug** and link to the ticket that fixes them. A ti
 - A rejection judges the occurrence Missed at once, unless the day was excused ahead, which leaves it Excused (`decideEvidence`, `evidence.ts`; decided in pact-v0 ticket 07). Test: `rejection.test.ts`.
 - An approval judges the occurrence Satisfied at once if it is past its due time. A late decision on a Weekly count week judges the week at once: Satisfied if its approved days reach the target, else Missed, with the Missed push.
 - An approval of evidence that was still waiting when an approved excuse or vacation made the occurrence Excused makes it Satisfied as of the approval, with no penalty; a Weekly count week once its approved days reach the target (vac:78; `settle`, `settle.ts`; design review ticket 26). A One-time pact stays Ended as of the Excused judging. A rejection leaves it Excused. Test: `evidence.test.ts`, "a late approval on an Excused occurrence".
-- The owner is told each decision (`evidence-decided`). A rejection shows an alert until the owner takes the L or files an excuse (`rejectedEvidenceAlerts`, `evidence.ts`). On a Weekly count, the rejected-day alert appears when the week is judged (`rejectedDayAlerts`, `evidence.ts`).
+- The owner is told each decision (`evidence-decided`). A rejection shows an alert until the owner takes the L or files an excuse (`rejectedEvidenceAlerts`, `evidence.ts`). On a Weekly count, the rejected-day alert appears as soon as the photo is rejected and goes when the week is judged (`rejectedDayAlerts`, `evidence.ts`).
 - Take the L accepts a miss and clears its alert (`acceptMiss`, `evidence.ts`). Test: `accept-miss.test.ts`.
 
 ### Oura Ring

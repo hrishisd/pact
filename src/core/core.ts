@@ -10,7 +10,7 @@
 // each call to a feature file (accounts, pacts, history, change-requests,
 // evidence, excuses, money, review, connections, bedtime, anki-days,
 // reminders, today), whose functions take the CoreContext (context.ts). They
-// share writes (judging.ts, outbox.ts), reads (rows.ts, occurrence-state.ts)
+// share writes (settle.ts, ending.ts, outbox.ts), reads (rows.ts, occurrence-state.ts)
 // and pure rules (pact-rules.ts, occurrences.ts, changes.ts, calendar.ts,
 // bill-math.ts, night-clock.ts).
 
@@ -355,8 +355,8 @@ export interface AccountView {
   setReminders(pactId: string, reminders: string[]): Promise<SetRemindersResult>;
   /**
    * The owner asks to end an Active pact past its edit window: a change
-   * request. Approved, the pact is Ended at once and makes no more
-   * occurrences; its judged occurrences and penalties stay. A refusal changes nothing.
+   * request. Approved, the pact Ends once the occurrence (or week) open then
+   * closes, or at once with none open, and makes no more occurrences; its judged occurrences and penalties stay. A refusal changes nothing.
    */
   requestEnd(pactId: string, note?: string): Promise<RequestEndResult>;
   /** A change request's page, for its owner. Someone else's, or none, is not found. */
@@ -520,10 +520,10 @@ export interface AccountView {
   photo(photoId: string): Promise<PhotoResult>;
   /**
    * Items waiting for this account's decision as a reviewer: change
-   * requests, evidence and excuses for pacts it reviews, and payments to a
-   * recipient of any pact it reviews. Change requests first, then the rest
-   * oldest first, by when the evidence was submitted, the excuse filed or the
-   * payment recorded. Items waiting on the owner's reply are left out.
+   * requests, evidence and excuses for pacts it reviews, vacations it's a
+   * decider of, and payments to a recipient of any pact it reviews. Change
+   * requests first, then the rest oldest first, by when the evidence was
+   * submitted, the excuse or vacation filed or the payment recorded. Items waiting on the owner's reply are left out.
    */
   reviewQueue(): ReviewItem[];
   /**
@@ -542,7 +542,8 @@ export interface AccountView {
    * has passed). Rejected, its held penalties are owed again, its days not
    * judged yet are judged as usual, and the owner gets a rejected-excuse alert.
    * For a change request, approval applies its terms from the first
-   * occurrence not open yet, or ends the pact at once; rejection leaves the
+   * occurrence not open yet, or ends the pact once the one open closes (at
+   * once with none open); rejection leaves the
    * terms as they are.
    */
   decide(itemId: string, decision: ReviewDecision): Promise<DecideResult>;
