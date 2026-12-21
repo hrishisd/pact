@@ -386,14 +386,9 @@ export type PactTerms = CurrentTerms & PactPageTerms & ({ stage: "active" } | { 
 interface PactPageTerms {
   id: string;
   /**
-   * When the owner is reminded, each a clock time in their timezone, in the order
-   * they go off. On a Camera or Photo pact: that time on each scheduled day, before
-   * the day's due time, while it has no evidence. On a bedtime pact: each
-   * scheduled night (from 18:00 that evening, else the morning after), before
-   * the in-bed-by time, unless the night is already judged. Neither fires on
-   * an occurrence an approved excuse covers. On a One-time pact each is
-   * dated and goes off once, before the deadline, unless evidence was
-   * already submitted.
+   * When the owner is reminded, in the order they go off: clock times in their
+   * timezone (on a bedtime pact, one before 18:00 is the morning after), dated
+   * on a One-time pact. When one is sent: `worthReminding`, core/reminders.ts.
    */
   reminders: (ClockTime | DatedReminder)[];
   firstOccurrence: FirstOccurrence;
@@ -500,11 +495,9 @@ export type AnkiDecksResult =
   | { ok: false; reason: "not-connected" | "disconnected" | "unreachable" };
 
 /**
- * What a check of Oura or AnkiWeb now found: unreachable when its call to
- * the service failed (a timeout, a network failure, a 5xx, the Anki check
- * script failing). One that found the login refused, one with nothing to
- * check, and a failure Pact raised as an operator alert are ok. A check
- * skipped within 15 seconds of the last answers what that one found.
+ * What a check of Oura or AnkiWeb now found: unreachable when its call
+ * failed. A refused login, nothing to check, and a failure raised as an
+ * operator alert are ok. A skipped check answers what the last one found.
  */
 export type CheckNowResult = { ok: true } | { ok: false; reason: "unreachable" };
 
@@ -849,11 +842,9 @@ export type ReviewState =
   | { kind: "rejected"; reviewerName: string; decidedAt: Date; reason: string };
 
 /**
- * Why a review item was withdrawn (R8): its owner withdrew it (`owner`: a
- * change request or a vacation), or the system did because deciding it
- * either way could no longer change any outcome, penalty or terms: its pact
- * Ended (`pact-ended`), or for another reason (`no-longer-needed`). A
- * payment is never withdrawn.
+ * Why a review item was withdrawn: by its owner (a change request or a
+ * vacation), or by the system because no decision could matter any more, its
+ * pact having Ended (`pact-ended`) or otherwise (`no-longer-needed`).
  */
 export type WithdrawnReason = "owner" | "pact-ended" | "no-longer-needed";
 
@@ -903,7 +894,7 @@ export type SetTimezoneResult =
 
 /**
  * The kinds of notification an account can turn off, on all its devices. Every
- * kind starts on. Later tickets add theirs (story 88).
+ * kind starts on.
  */
 export const NOTIFICATION_SETTINGS = [
   "picked-as-reviewer",
@@ -1081,12 +1072,9 @@ export interface TodayVacation {
 /** Something that needs the owner, shown first. */
 export type TodayAlert =
   /**
-   * The owner has an Active pact judged from `service` but Pact can't read
-   * it. On Oura and Apple Health, a night with no data by 18:00 the next day
-   * counts as Missed; on AnkiWeb, a day whose deck isn't finished by its due
-   * time. First of all alerts, Oura, then AnkiWeb, then Apple Health (only
-   * ever not connected: its upload key was deleted); it goes once the owner
-   * reconnects.
+   * The owner has an Active pact judged from `service` but Pact can't read it.
+   * First of all alerts: Oura, then AnkiWeb, then Apple Health (only ever not
+   * connected). It goes once the owner reconnects.
    */
   | { kind: "connection"; service: ConnectionService; status: ConnectionProblem }
   /**
@@ -1104,13 +1092,9 @@ export type TodayAlert =
     }
   /**
    * A reviewer rejected the evidence for an occurrence, which judged it
-   * Missed and added `penaltyCents` to the ledger for `recipientName`. Newest
-   * rejection first. It stays until the owner accepts the miss (Take the L,
-   * `acceptMiss`), which changes nothing else, or files an excuse for the day.
-   *
-   * On Weekly count (`period`) the day just doesn't count: nothing is Missed
-   * or owed yet, and the owner can make it up another day before the week is
-   * due. The alert goes once the week is judged too.
+   * Missed. It stays until the owner takes the L (`acceptMiss`) or files an
+   * excuse for the day. On Weekly count (`period`) the day just doesn't count:
+   * nothing is owed yet, and the alert goes once the week is judged.
    */
   | {
       kind: "evidence-rejected";
@@ -1133,9 +1117,7 @@ export type TodayAlert =
       period: { kind: PeriodKind; lastDay: LocalDate } | null;
     }
   /**
-   * A reviewer rejected an excuse: its held penalties are owed again, and its
-   * days not judged yet are judged as usual. Newest rejection first. It stays
-   * until the owner takes the L (`acceptExcuseRejection`) or files a new
+   * A reviewer rejected an excuse. It stays until the owner takes the L (`acceptExcuseRejection`) or files a new
    * excuse for any of its days.
    */
   | {
@@ -1160,9 +1142,7 @@ export type TodayAlert =
       refile: { closesAt: Date | null } | null;
     }
   /**
-   * A picked reviewer rejected a vacation: its held penalties are owed
-   * again, and its days not judged yet are judged as usual. Newest
-   * rejection first. It stays until the owner takes the L
+   * A reviewer rejected a vacation. It stays until the owner takes the L
    * (`acceptVacationRejection`), or files a new vacation or an excuse
    * covering any of its days.
    */
@@ -1178,7 +1158,7 @@ export type TodayAlert =
       owedAgainCents: number;
       /**
        * Its days Missed when it was rejected that can still be excused, and
-       * when their window closes: 48 hours from the rejection (R3). Null
+       * when their window closes: 48 hours from the rejection. Null
        * when none can.
        */
       excusable: ExcusableDays | null;
@@ -1333,7 +1313,7 @@ export interface TodayMissedCard extends TodayPactCard {
   /**
    * Until when an excuse for it is accepted: 48 hours after it was judged
    * Missed, or after a vacation that covered it was rejected or withdrawn,
-   * if later (R3).
+   * if later.
    */
   excusableUntil: Date;
   /** What else its line says, or null for a plain Missed day. */
@@ -1491,7 +1471,7 @@ export interface LedgerSummary {
   /**
    * Approved payments beyond the penalties not held, when there are more of
    * them: an excuse approved after its penalty was paid leaves this. It pays
-   * the next penalties as they're added (rule R12). Zero when there's none.
+   * the next penalties as they're added. Zero when there's none.
    */
   creditCents: number;
   /**
@@ -1642,7 +1622,7 @@ export type OccurrenceStatus = OccurrenceStanding &
         /**
          * Until when an excuse for it is accepted: 48 hours after it was
          * judged Missed, or after a vacation that covered it was rejected or
-         * withdrawn, if later (R3).
+         * withdrawn, if later.
          */
         excusableUntil: Date;
       }
@@ -1872,7 +1852,7 @@ export interface VacationCard {
   heldCents?: number;
   /**
    * The first and last day whose penalty it holds, there exactly when
-   * `heldCents` is: withdrawing gives them 48 hours to be excused (R3).
+   * `heldCents` is: withdrawing gives them 48 hours to be excused.
    */
   heldDates?: { firstDate: LocalDate; lastDate: LocalDate };
 }

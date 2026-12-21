@@ -285,84 +285,50 @@ export interface AccountView {
   addRecipient(recipient: NewRecipient): Promise<AddRecipientResult>;
   /** This owner's saved recipients, sorted by name. */
   recipients(): Recipient[];
-  /**
-   * Makes a pact, Active at once. A refusal writes nothing. Sent again with
-   * the id of a pact this account has, it answers ok with that id and writes
-   * nothing, whatever its terms are now.
-   */
+  /** Makes a pact, Active at once. The id of a pact this account already has answers ok and writes nothing. */
   createPact(pact: PactToCreate): Promise<CreatePactResult>;
   /**
-   * Changes a pact in its edit window. Same rules as `createPact`, as of when
-   * the pact was created, and the evidence kind can't change. It doesn't
-   * restart the window. Evidence waiting for a day the new schedule doesn't
-   * have goes with that day. A refusal changes nothing.
+   * Changes a pact in its edit window, by `createPact`'s rules as of when it was
+   * created. The evidence kind can't change.
    */
   editPact(pactId: string, pact: NewPact): Promise<EditPactResult>;
   /** Removes a pact in its edit window, with its evidence, and tells nobody. A refusal changes nothing. */
   deletePact(pactId: string): Promise<DeletePactResult>;
   /**
-   * The first occurrence a pact with `timing` would have if created now, or
-   * if it's the pact `editing`, when that was created: what the form's Check
-   * step names. Same rule as `createPact`.
+   * The first occurrence a pact with `timing` would have if created now, or when
+   * the pact `editing` was: the form's Check step.
    */
   firstOccurrence(timing: PactTiming, editing?: string): FirstOccurrenceResult;
   /** The weeks a Weekly count pact's form offers as its first: see `WeekStarts`. Same rule as `createPact`. */
   weekStarts(request: WeekStartsRequest): WeekStartsResult;
   /**
-   * This owner's pacts, for the Pacts tab: Active ones in their edit window
-   * first, then the other Active ones by name, then Ended ones by name.
+   * This owner's pacts, for the Pacts tab: those in their edit window first,
+   * then Active, then Ended, each by name.
    */
   pacts(): PactSummary[];
   /** The pact page's terms. Someone else's pact, or none, is not found. */
   pact(pactId: string): PactResult;
-  /**
-   * What sending `change` to an Active pact past its edit window would do,
-   * term by term and as a whole: the Request change form's verdict. The same
-   * rules as `changePact`, which it never calls.
-   */
+  /** What `changePact` would do with `change`, term by term and as a whole. Changes nothing. */
   changePreview(pactId: string, change: PactChange): ChangePreviewResult;
   /**
-   * The owner changes an Active pact past its edit window: the Request change
-   * form, which sends the whole terms. The name, the reminders and added
-   * reviewers apply at once (each new reviewer is told). If anything else
-   * relaxes the pact, the rest waits as one change request for a reviewer,
-   * stricter parts included, and the reviewers get a review item. Otherwise
-   * the stricter parts apply now, to every occurrence not open yet (from
-   * tomorrow, in the owner's timezone). While a change request or an approved
-   * end waits, only the name, the reminders and added reviewers may change.
-   * The same checks as `createPact`, so a pact never has zero reviewers. The
-   * terms the form loaded (`change.loaded`) must be the pact's as they stand,
-   * or it's refused with `terms-changed`, so a form left open can't put back a
-   * term changed elsewhere since. A refusal changes nothing.
+   * Changes an Active pact past its edit window. Each term applies at once,
+   * applies from the first occurrence not open yet, or waits with the rest as
+   * one change request (`termDiffs`, changes.ts). Refused with `terms-changed`
+   * when `change.loaded`, the terms the form loaded, aren't the pact's now.
    */
   changePact(pactId: string, change: PactChange): Promise<ChangePactResult>;
-  /**
-   * The owner renames an Active pact past its edit window, from the pact page:
-   * at once, with no review, even while a change request or an approved end
-   * waits. Only the name changes. The same name rules as `createPact`. A
-   * refusal changes nothing.
-   */
+  /** Renames an Active pact past its edit window, at once, even while a change request or an approved end waits. */
   renamePact(pactId: string, name: string): Promise<RenamePactResult>;
   /**
-   * The owner adds reviewers to an Active pact past its edit window, from the
-   * pact page: each of `reviewerIds` joins at once and is told, even while a
-   * change request or an approved end waits, and can decide it. One who
-   * already reviews the pact is left as they are. Each must be the owner's
-   * friend. A refusal changes nothing.
+   * Adds friends as reviewers to an Active pact past its edit window, at once,
+   * and tells them. Ones who already review it stay as they are.
    */
   addReviewers(pactId: string, reviewerIds: AccountId[]): Promise<AddReviewersResult>;
-  /**
-   * The owner sets an Active pact's reminders past its edit window, from the
-   * pact page: the whole list, at once, even while a change request or an
-   * approved end waits. Each must go off before the due time in force now. A
-   * refusal changes nothing.
-   */
+  /** Replaces an Active pact's whole reminder list past its edit window, at once. */
   setReminders(pactId: string, reminders: string[]): Promise<SetRemindersResult>;
   /**
-   * The owner asks to end an Active pact past its edit window: a change
-   * request. Approved, the pact Ends once the occurrence (or week) open then
-   * closes, or at once with none open, and makes no more occurrences; its
-   * judged occurrences and penalties stay. A refusal changes nothing.
+   * Asks to end an Active pact past its edit window, as a change request. When
+   * an approved one takes effect: ending.ts.
    */
   requestEnd(pactId: string, note?: string): Promise<RequestEndResult>;
   /** A change request's page, for its owner. Someone else's, or none, is not found. */
@@ -370,147 +336,89 @@ export interface AccountView {
   /** The owner withdraws a change request still waiting: it leaves every queue and the terms stay. */
   withdrawChangeRequest(changeRequestId: string): Promise<WithdrawChangeRequestResult>;
   profile(): Profile;
-  /**
-   * Records that the account connected Oura: the Oura adapter has just stored
-   * its tokens. Connecting again marks the connection connected as of now.
-   */
+  /** Records that the Oura adapter has just stored the account's tokens: connected as of now. */
   connectOura(): Promise<void>;
   /**
-   * Checks Oura now for the account's Oura Ring nights not judged yet, as a
-   * tick would, and judges what it reports. Ignored less than 15 seconds after
-   * the account's last check, with no night waiting, or without a working
-   * connection. A failing call changes nothing and answers unreachable,
-   * unless Pact raised it as an operator alert; a "disconnected" one marks
-   * the connection Needs reconnecting.
+   * Checks Oura now for the account's nights waiting, as a tick would, and
+   * judges them. Skipped within 15 seconds of the last check. Unreachable when
+   * the call failed, unless that raised an operator alert.
    */
   checkOura(): Promise<CheckNowResult>;
   /**
    * Removes the account's Oura connection. Its Active Oura Ring pacts keep
-   * running: their nights count as Missed until the owner connects again.
+   * running, and nights with no data are Missed.
    */
   disconnectOura(): Promise<void>;
-  /**
-   * Records that the account connected AnkiWeb: the Anki adapter has just
-   * stored its host key. Connecting again marks the connection connected as of now.
-   */
+  /** Records that the Anki adapter has just stored the account's host key: connected as of now. */
   connectAnki(): Promise<void>;
   /**
-   * The account's deck list from AnkiWeb, with the collection's rollover
-   * hour, for the deck picker. A command: it keeps the list, which a new Anki
-   * pact's deck is checked against and Today names decks from.
+   * The account's decks and rollover hour from AnkiWeb. A command: it keeps the
+   * list, which new Anki pacts are checked against.
    */
   ankiDecks(): Promise<AnkiDecksResult>;
-  /**
-   * Checks AnkiWeb now for the account's Anki days open and not judged yet,
-   * as a tick would, and judges what it finds. Ignored less than 15 seconds
-   * after the account's last check, or with no day waiting. A failing call
-   * changes nothing and answers unreachable, unless Pact raised it as an
-   * operator alert (a protocol error).
-   */
+  /** `checkOura`, for the account's Anki days open and not judged yet. */
   checkAnki(): Promise<CheckNowResult>;
   /** Removes the account's AnkiWeb connection. Its Active Anki pacts keep running, and their days count as Missed. */
   disconnectAnki(): Promise<void>;
   /** Whether Apple Health is connected (the account has an upload key), and its last upload. */
   appleHealth(): AppleHealthStatus;
   /**
-   * Makes the account a new Apple Health upload key, which connects Apple
-   * Health, replacing any it had: the old key stops working at once. The
-   * key is only ever in the upload URL returned, this once.
+   * Makes a new Apple Health upload key, which connects Apple Health and stops
+   * any old key. Returned this once, in the upload URL.
    */
   makeAppleHealthKey(): Promise<AppleHealthKey>;
   /**
-   * Deletes the account's upload key, which disconnects Apple Health. Its
-   * samples stay. Its Active Apple Health pacts keep running, and their
-   * nights count as Missed until it makes a new key.
+   * Deletes the upload key and keeps the samples. Active Apple Health pacts keep
+   * running, and nights with no data are Missed.
    */
   disconnectAppleHealth(): Promise<void>;
   /**
-   * Keeps an upload from the account's Pact Health Shortcut and judges its
-   * Apple Health nights waiting for sleep: the first main sleep starting in
-   * a night's window, read on the account's timezone, decides it. Answers
-   * how many sleep samples and mindful sessions it kept and how many lines
-   * it skipped. The server has checked the key (`accountIdForUploadKey`).
+   * Keeps an upload's samples and judges the account's Apple Health nights
+   * waiting. The server has checked the key (`accountIdForUploadKey`).
    */
   uploadAppleHealth(upload: AppleHealthUpload): Promise<AppleHealthUploadResult>;
   today(): Today;
   /**
-   * The owner submits photo evidence for the occurrence of `pactId` open now.
-   * Accepted only while that occurrence is open when the server has received
-   * every photo, so there's no backfilling. The pact's reviewers get a review
-   * item. `note` is optional; a blank one is none. A refusal writes nothing
-   * (photos already stored stay unused).
+   * Submits photo evidence for the occurrence of `pactId` open when the server
+   * received the last photo. A blank note is none.
    */
   submitEvidence(pactId: string, photos: Photo[], note?: string): Promise<SubmitEvidenceResult>;
-  /**
-   * The owner accepts a Missed occurrence of `pactId` (Take the L), dated
-   * `occurrenceDate` ("YYYY-MM-DD" in the owner's timezone). It only takes
-   * the occurrence off Today: its rejected-evidence alert, or its Missed card.
-   * The ledger doesn't change. A refusal changes nothing.
-   */
+  /** Takes the L on the Missed occurrence dated `occurrenceDate`: it leaves Today. The ledger doesn't change. */
   acceptMiss(pactId: string, occurrenceDate: string): Promise<AcceptMissResult>;
-  /**
-   * The days an excuse for `pactId` with `dates` would cover if filed now,
-   * and those it would skip and why: what the File excuse sheet lists. The
-   * same rules as `fileExcuse`, which it never calls.
-   */
+  /** The days `fileExcuse` would cover with `dates` now, and those it would skip and why. Writes nothing. */
   excusePreview(pactId: string, dates: ExcuseDates): ExcusePreviewResult;
   /**
-   * What File excuse from the pact page offers: the owner's today, whether
-   * Days ahead is offered (not on an Ended pact), and the recent days an
-   * excuse would cover, Active or Ended, with a Missed day dated after today
-   * (a One-time occurrence a rejection judged early).
+   * What File excuse from the pact page offers: the owner's today, whether Days
+   * ahead is offered, and the recent days an excuse would cover.
    */
   excuseOptions(pactId: string): ExcuseOptionsResult;
   /**
-   * The owner asks the pact's reviewers to treat the pact's scheduled days in
-   * `excuse`'s dates as Excused. It covers the days that can be excused now,
-   * fixed at filing: any day not judged yet, and a Missed day within 48 hours
-   * of being judged Missed (a rejection judges it then). It skips the rest:
-   * Satisfied, already Excused or approved ahead, on another excuse waiting for
-   * approval, or Missed more than 48 hours ago. While it waits, the
-   * penalties of its Missed days are held. Refused when no day is left, the
-   * reason is blank, the dates are reversed or span more than 62 days, in the
-   * pact's edit window, or with more than 3 photos. The reviewers get a review
-   * item. A refusal writes nothing (photos already stored stay unused).
+   * Asks the pact's reviewers to excuse the days in `excuse`'s dates that can be
+   * excused now (`excuseSkipReason`, excuses.ts), fixed at filing. While it
+   * waits, its Missed days' penalties are held.
    */
   fileExcuse(pactId: string, excuse: NewExcuse, photos: Photo[]): Promise<FileExcuseResult>;
   /** The excuse page, for the owner. Someone else's excuse, or none, is not found. */
   excuse(excuseId: string): ExcuseResult;
   /**
-   * The owner takes the L on a rejected excuse: its alert leaves Today, and
-   * so do its Missed days. The ledger doesn't change, and a new excuse for
-   * its days is still accepted inside their 48 hours.
+   * Takes the L on a rejected excuse: its alert and Missed days leave Today.
+   * They can still be excused inside their 48 hours.
    */
   acceptExcuseRejection(excuseId: string): Promise<AcceptExcuseRejectionResult>;
   /**
-   * What Plan a vacation offers: the owner's Active pacts whose edit window
-   * has closed, recurring and One-time apart, each with its reviewers.
+   * What Plan a vacation offers: the owner's Active pacts past their edit
+   * window, recurring and One-time apart, with their reviewers.
    */
   vacationOptions(): VacationOptions;
-  /**
-   * What a vacation with `request`'s dates and ticked pacts would cover if
-   * filed now, for every offered pact, and what it would skip and why: what
-   * the confirm step shows. `fileVacation` files exactly what this returns.
-   */
+  /** What `fileVacation` would cover with `request` now, for every offered pact, and what it would skip and why. */
   vacationPreview(request: VacationRequest): VacationPreviewResult;
   /**
-   * The owner asks the reviewers in `vacation` for its dates off from its
-   * ticked pacts. It covers the occurrences in its dates that haven't opened
-   * yet, fixed at filing: each scheduled day, a Weekly count week whose
-   * Thursday is inside, two weeks whose second week is inside, a month whose
-   * 15th to last day are inside, a One-time deadline inside. It skips those already
-   * Excused, on an excuse waiting for approval or on another vacation. Refused
-   * when no pact is ticked or none is left to cover, no reviewer is picked or
-   * one reviews no ticked pact, a ticked pact isn't offered, or the dates are
-   * refused: the first day today or earlier, the last before the first, or
-   * more than 62 days. A refusal writes nothing.
+   * Asks the picked reviewers to excuse the ticked pacts' occurrences in the
+   * vacation's dates that haven't opened yet (`coveringDays` and
+   * `vacationSkipReason`, vacations.ts), fixed at filing.
    */
   fileVacation(vacation: NewVacation): Promise<FileVacationResult>;
-  /**
-   * The owner's vacations waiting for approval, and those approved whose last
-   * day hasn't passed (ahead or on now), soonest first, as their Profile
-   * cards show them.
-   */
+  /** The owner's vacations waiting, and those approved whose last day hasn't passed, soonest first. */
   vacations(): VacationCard[];
   /** The owner's approved vacation that ended last, for Profile's "Last one"; null when none has ended. */
   lastVacation(): LastVacation | null;
@@ -519,80 +427,47 @@ export interface AccountView {
   /** The owner takes the L on a rejected vacation: its alert goes, with the Missed occurrences it covered. */
   acceptVacationRejection(vacationId: string): Promise<AcceptVacationRejectionResult>;
   /**
-   * A photo of some evidence or an excuse, for the pact's owner or one of its reviewers;
-   * anyone else is told it isn't found. A query: async only because the photo
-   * store is, and it never writes.
+   * A photo of evidence, an excuse or a payment, for the item's owner and
+   * whoever may decide it now; not found for anyone else. A query, async only
+   * because the photo store is.
    */
   photo(photoId: string): Promise<PhotoResult>;
   /**
-   * Items waiting for this account's decision as a reviewer: change
-   * requests, evidence and excuses for pacts it reviews, vacations it's a
-   * decider of, and payments to a recipient of any pact it reviews. Change
-   * requests first, then the rest oldest first, by when the evidence was
-   * submitted, the excuse or vacation filed or the payment recorded. Items
-   * waiting on the owner's reply are left out.
+   * The items waiting for this account's decision, change requests first, then
+   * oldest first. Those waiting on the owner's reply are left out.
    */
   reviewQueue(): ReviewItem[];
   /**
-   * A reviewer decides an item in their queue, or one waiting on the owner's
-   * reply: evidence by a reviewer of its pact, a payment by a reviewer of any
-   * of the owner's pacts with its recipient. The first decision is final: the item leaves every reviewer's
-   * queue and the owner is told. A refusal changes nothing. An approved
-   * payment lowers owed and raises lifetime paid; a rejected one changes
-   * neither. For evidence, a rejection is final: it judges the occurrence Missed
-   * there and then, with its penalty, whether it's still open or past its
-   * due time, and it takes no more evidence. An approval after the due time
-   * judges it Satisfied there and then; before it, judging at the due time does.
-   * For an excuse, the decision covers all its days. Approved, its Missed days
-   * become Excused there and then and their penalties are removed; its days
-   * not judged yet are judged Excused at their due time (or at once, if that
-   * has passed). Rejected, its held penalties are owed again, its days not
-   * judged yet are judged as usual, and the owner gets a rejected-excuse alert.
-   * For a change request, approval applies its terms from the first
-   * occurrence not open yet, or ends the pact once the one open closes (at
-   * once with none open); rejection leaves the terms as they are.
+   * Decides an item this account may decide, in the queue or waiting on a reply.
+   * The first decision is final, and the owner is told. What it does to the
+   * item's occurrences, penalties or terms is its handler's (request-kinds.ts).
    */
   decide(itemId: string, decision: ReviewDecision): Promise<DecideResult>;
   /**
-   * A reviewer asks the owner about an item they may decide, instead of
-   * deciding it. The item is then waiting on the owner's reply: it leaves
-   * every reviewer's queue (see `waitingOnReply`), and the owner gets a
-   * Today alert and a notification. Any reviewer can still decide it, and
-   * may ask again. The question is trimmed and can't be blank.
+   * Asks the owner about an item this account may decide. It leaves every
+   * reviewer's queue until the owner replies, but can still be decided.
    */
   askOwner(itemId: string, question: string): Promise<AskOwnerResult>;
   /**
-   * The owner replies, in text, to a reviewer's question about one of their
-   * items still waiting for a decision. It goes back into every reviewer's
-   * queue, in its place, and each of them is told. Trimmed; can't be blank.
+   * Replies to a reviewer's question about one of the owner's waiting items: it
+   * goes back into every reviewer's queue, and each is told.
    */
   reply(itemId: string, reply: string): Promise<ReplyResult>;
-  /**
-   * Items this account may decide that are waiting on the owner's reply, in
-   * the Review Queue's order. Out of the queue, but a reviewer can still
-   * open one and decide it.
-   */
+  /** Items this account may decide that are waiting on the owner's reply, in the Review Queue's order. */
   waitingOnReply(): ReviewItem[];
   /** One of this owner's evidence, for its page: where it stands and its questions. */
   evidence(evidenceId: string): EvidenceResult;
   /** One of this owner's payments, for its page: where it stands and its questions. */
   payment(paymentId: string): PaymentResult;
   /**
-   * The owner records a payment they made to one of their recipients outside
-   * the app, with one screenshot of it. It waits for a reviewer of any of the
-   * owner's pacts with that recipient, and each of them gets a review item.
-   * Refused if it's more than owed less payments already awaiting approval,
-   * so the ledger never goes below zero. A refusal writes nothing (a
-   * screenshot already stored stays unused). Sent again with the id of a
-   * payment this account recorded, it answers ok with that id and does nothing.
+   * Records a payment to a recipient, with its screenshot, for a reviewer to
+   * approve. At most what's owed less payments already waiting. The id of a
+   * payment already recorded answers ok and does nothing.
    */
   recordPayment(payment: NewPayment, screenshot: Photo | null): Promise<RecordPaymentResult>;
   /** One ledger per recipient this owner's pacts name, sorted by name. */
   ledgers(): LedgerSummary[];
-  /**
-   * One of this owner's ledgers with its penalties, newest first. Another
-   * owner's recipient, or none, is not found.
-   */
+  /** One of this owner's ledgers with its penalties, newest first. */
   ledger(recipientId: string): LedgerResult;
   /** This account's notification settings, in display order. */
   notificationSettings(): NotificationSettingState[];
@@ -603,9 +478,9 @@ export interface AccountView {
   /** Turns the daily summary on or off. It doesn't follow the push settings, nor they it. */
   setDailySummary(enabled: boolean): Promise<DailySummarySetting>;
   /**
-   * Notifications for this account go to this device too, from now on. Only
-   * the known push services are accepted, since the server sends to whatever
-   * is saved here. A device another account saved moves to this one.
+   * Sends this account's notifications to this device too. Only known push
+   * services are accepted, since the server sends to what is saved here. A
+   * device another account saved moves to this one.
    */
   savePushSubscription(device: PushDevice): Promise<SavePushSubscriptionResult>;
   /** Stops sending to this device, if it's this account's. */
@@ -683,7 +558,7 @@ class Core implements PactCore {
   /**
    * Runs `change` as one transaction: all of it commits or none of it does.
    * In it, after `change`, the review items it left moot are withdrawn as of
-   * `at` (now unless given: a tick's time), silently (R8). Then runs
+   * `at` (now unless given: a tick's time), silently. Then runs
    * `afterCommit` and starts delivering the outbox, without waiting: a slow
    * push service never holds up the person who tapped. A delivery failure
    * doesn't fail the command; the notification waits for the next attempt.
