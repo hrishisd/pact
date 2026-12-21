@@ -57,14 +57,22 @@ interface OutboxRow {
   recipient_account_id: string;
   kind: string;
   payload: string;
+  created_at: string;
   sent_to: string;
+  last_error: string | null;
 }
 
 /** What is emailed through the outbox. Operator alert emails skip it (operator-alerts.ts). */
 type EmailKind = "daily-summary";
 
-/** How long a failing email is retried, from when it was queued, before it's given up. */
-const EMAIL_GIVE_UP_MS = 24 * 60 * 60 * 1000;
+/** How long a failing email or push is retried, from when it was queued, before it's given up. A reminder has less. */
+const GIVE_UP_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * How late a reminder is still sent: one the scheduler reaches later than
+ * this after its time is dropped, and one that fails for this long is given up.
+ */
+export const REMINDER_LATE_MS = 15 * 60 * 1000;
 
 /** Queues a notification in the current command's transaction. */
 export function enqueue<K extends NotificationKind>(ctx: CoreContext, notification: NotificationOf<K>): void {
@@ -169,7 +177,7 @@ export function pushOperatorAlert(ctx: CoreContext, details: OperatorAlertDetail
 
 /** An email queued at or before this, as of `t`, is too old to send: it's given up. */
 function emailCutoff(t: Date): string {
-  return new Date(t.getTime() - EMAIL_GIVE_UP_MS).toISOString();
+  return new Date(t.getTime() - GIVE_UP_MS).toISOString();
 }
 
 /**
@@ -240,16 +248,28 @@ export function notificationSettings(ctx: CoreContext, accountId: AccountId): No
  * Delivers each push waiting, oldest first. One going to a device carries
  * `badgeOf` its recipient as it goes: their Review Queue size, for the app's
  * icon. If that throws, it goes without one, logged, so a fault in the queue
- * never holds up a push. Emails go apart (`deliverEmails`).
+ * never holds up a push. One too old by its turn is given up instead, logged:
+ * a reminder 15 minutes after it was queued, any other after 24 hours. Emails
+ * go apart (`deliverEmails`).
  */
 export async function deliverPending(
   ctx: CoreContext,
   notifier: Notifier,
   badgeOf: (recipient: AccountId) => number,
 ): Promise<void> {
-  const rows = ctx.all<OutboxRow>(`SELECT id, recipient_account_id, kind, payload, sent_to
-       FROM outbox WHERE channel = 'push' AND delivered_at IS NULL ORDER BY id`);
+  const rows = ctx.all<OutboxRow>(`SELECT id, recipient_account_id, kind, payload, created_at, sent_to, last_error
+       FROM outbox WHERE channel = 'push' AND delivered_at IS NULL AND given_up_at IS NULL ORDER BY id`);
   for (const row of rows) {
+    const now = ctx.clock.now();
+    const ageMs = now.getTime() - Date.parse(row.created_at);
+    if (ageMs >= (row.kind === "reminder" ? REMINDER_LATE_MS : GIVE_UP_MS)) {
+      ctx.db.prepare(`UPDATE outbox SET given_up_at = ? WHERE id = ?`).run(now.toISOString(), row.id);
+      ctx.log(
+        `notification ${row.id} (${row.kind} to ${row.recipient_account_id}) given up, ` +
+          `${Math.floor(ageMs / 60_000)} minutes old: ${row.last_error ?? "never tried"}`,
+      );
+      continue;
+    }
     try {
       const devices = ctx.all<PushDevice>(
         `SELECT endpoint, p256dh, auth FROM push_subscription WHERE account_id = ? ORDER BY endpoint`,

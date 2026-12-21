@@ -405,6 +405,55 @@ describe("delivery happens after the command", () => {
   });
 });
 
+describe("a push that keeps failing", () => {
+  test("is given up 24 hours after it was queued: logged once, and not sent once the device is back", async () => {
+    const s = scenario();
+    const { owner, reviewer, createPact } = await ownerWithReviewers(s);
+    const gym = await createPact("Gym", MON_WED_FRI, { reviewers: [reviewer] });
+    await reviewer.savePushSubscription(device("phone"));
+    s.notifier.fail(device("phone").endpoint);
+    s.setClockTo("Mon 18:00");
+    await owner.submitEvidence(gym, [photo()]);
+    const tries = () => s.notifier.sentTo(reviewer, "review-item").length;
+    const givenUp = () => s.logs.filter((line) => line.includes("given up"));
+
+    await s.advanceTo("Tue 17:59");
+    expect(tries()).toBe(2);
+    expect(givenUp()).toEqual([]);
+
+    s.notifier.recover(device("phone").endpoint);
+    await s.advanceTo("Tue 18:00");
+    await s.advanceTo("Tue 18:01");
+
+    expect(tries()).toBe(2);
+    expect(givenUp()).toEqual([
+      expect.stringMatching(/^notification \d+ \(review-item to .*\) given up, 1440 minutes old: injected failure$/),
+    ]);
+  });
+
+  test("a reminder is given up after 15 minutes, since it's no use later", async () => {
+    const s = scenario();
+    const { owner, createPact } = await ownerWithReviewers(s);
+    await createPact("Gym", MON_WED_FRI, { reminders: ["18:00"] });
+    await owner.savePushSubscription(device("phone"));
+    s.notifier.fail(device("phone").endpoint);
+    await s.advanceTo("Mon 17:59");
+    await s.advanceTo("Mon 18:00");
+    await s.advanceTo("Mon 18:14");
+    expect(s.notifier.sentTo(owner, "reminder")).toHaveLength(2);
+
+    s.notifier.recover(device("phone").endpoint);
+    await s.advanceTo("Mon 18:15");
+
+    expect(s.notifier.sentTo(owner, "reminder")).toHaveLength(2);
+    expect(s.logs).toContainEqual(
+      expect.stringMatching(/\(reminder to .*\) given up, 15 minutes old: injected failure$/),
+    );
+    // Nobody is told: the log line is enough.
+    expect(s.notifier.sentTo(owner, "operator-alert")).toEqual([]);
+  });
+});
+
 describe("the app icon's badge", () => {
   test("each push carries its recipient's Review Queue size as it goes, the item it tells of included", async () => {
     const s = scenario();

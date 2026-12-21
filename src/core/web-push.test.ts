@@ -233,6 +233,20 @@ describe("what the push service answers", () => {
   );
 });
 
+test("the push service keeps a reminder an hour for a phone that's offline, and anything else a week", async () => {
+  const { notifier, requests } = notifierAnswering(() => new Response(null, { status: 201 }));
+  const reminder: NotificationOf<"reminder"> = {
+    recipient: "owner-id",
+    kind: "reminder",
+    payload: { title: "Gym", body: "No photo yet today.", url: "/", pactId: "gym", occurrenceDate: "2026-01-05" },
+  };
+
+  await notifier.deliver(reminder, [browserDevice("phone")]);
+  await notifier.deliver(notification, [browserDevice("phone")]);
+
+  expect(requests.map((request) => Number(request.headers.get("TTL")))).toEqual([60 * 60, 7 * 24 * 60 * 60]);
+});
+
 test("a push service that never answers fails the send, even after a garbage collection", async () => {
   const endpoint = await hangingServer();
   const notifier = webPushNotifier({ ...vapid, subject: "mailto:operator@example.test" }, new FakeClock(NOW), {
