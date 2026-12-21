@@ -33,7 +33,13 @@ export function Review({
   const { state: waitingState, reload: reloadWaiting } = useLoad(api.waitingOnReply, API_PATHS.waitingOnReply);
   useRefresh(async (run) => (await Promise.all([reload(run), reloadWaiting(run)])).every(Boolean));
   const waiting = loadedData(waitingState);
-  const [index, setIndex] = useState(0);
+  // The queue item shown: by id, so a reload that puts others before it doesn't
+  // move the reviewer off it, and its place, for the one after it once it has gone.
+  const [shown, setShown] = useState<{ id: string | null; index: number }>({ id: null, index: 0 });
+  const place = queue?.findIndex((item) => item.id === shown.id) ?? -1;
+  const at = place !== -1 ? place : Math.min(shown.index, Math.max(0, (queue?.length ?? 0) - 1));
+  const show = (index: number) => setShown({ id: queue?.[index]?.id ?? null, index });
+  if (queue?.[at] && (queue[at].id !== shown.id || at !== shown.index)) show(at);
   // Says why the last decision didn't go through, above the next item.
   const [notice, setNotice] = useState<string | null>(null);
   // An item waiting on its owner's reply, opened from the list below the queue.
@@ -44,15 +50,16 @@ export function Review({
     if (queue) onQueue(queue.length);
   }, [queue, onQueue]);
 
-  const refresh = () => {
+  /** Resolves once the queue has reloaded, or couldn't. */
+  const refresh = async () => {
     setOpenedId(null);
-    reload();
-    reloadWaiting();
+    void reloadWaiting();
+    await reload();
   };
   const decided = (refusal: string | null) => {
     setNotice(refusal);
     // The decided item leaves the queue, so the next one takes its place.
-    refresh();
+    return refresh();
   };
   const askSheet = asking && (
     <AskSheet
@@ -63,7 +70,7 @@ export function Review({
       onAsked={() => {
         setAsking(null);
         setNotice(null);
-        refresh();
+        void refresh();
       }}
     />
   );
@@ -78,7 +85,7 @@ export function Review({
     />
   );
 
-  /** The queue as loaded: the item opened from below it, or the item at `index`, then what waits on a reply. */
+  /** The queue as loaded: the item opened from below it, or the item `shown`, then what waits on a reply. */
   const queueView = (queue: ReviewQueueResponse): ReactNode => {
     const opened = waiting?.find((item) => item.id === openedId);
     if (opened) {
@@ -109,11 +116,10 @@ export function Review({
         </>
       );
 
-    const at = Math.min(index, queue.length - 1);
     const item = queue[at]!;
     const step = (by: number) => {
       setNotice(null);
-      setIndex((at + by + queue.length) % queue.length);
+      show((at + by + queue.length) % queue.length);
     };
 
     return (
@@ -271,8 +277,11 @@ function refusalText(result: Extract<DecideResponse, { ok: false }>, ownerName: 
   }
 }
 
-/** After the core answered: what to tell the reviewer, or null when the decision went through. */
-type OnDecided = (refusal: string | null) => void;
+/**
+ * After the core answered: what to tell the reviewer, or null when the
+ * decision went through. Resolves once the queue has reloaded, or couldn't.
+ */
+type OnDecided = (refusal: string | null) => Promise<void>;
 
 /** What every item gets: the timezone for its thread, and what its buttons do. */
 interface ItemProps {
@@ -575,7 +584,8 @@ function Decision({
   } = useSend(
     async (decision: ReviewDecision) => {
       const result = await api.decide(item.id, decision);
-      onDecided(result.ok ? null : refusalText(result, item.ownerName));
+      // Busy until the queue without the item shows: a second tap would say someone else had decided it.
+      await onDecided(result.ok ? null : refusalText(result, item.ownerName));
     },
     (failure) => failureText(failure, "Couldn't send. Check your connection and try again."),
   );

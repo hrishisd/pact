@@ -1,8 +1,9 @@
-import { screen, within } from "@testing-library/react";
-import { expect, test, vi } from "vitest";
+import { act, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, test, vi } from "vitest";
 import type { DecideResponse, ReviewQueueResponse } from "../shared/api.ts";
+import { PullToRefresh } from "./pull-to-refresh.tsx";
 import { Review } from "./Review.tsx";
-import { answers, renderWithUser, stubApi } from "./testing/render.tsx";
+import { answers, onOurSide, pullDown, renderWithUser, stubApi } from "./testing/render.tsx";
 
 type VacationItem = Extract<ReviewQueueResponse[number], { kind: "vacation" }>;
 
@@ -239,4 +240,100 @@ test("an evidence item shows the owner's note with the photos", async () => {
 
   const card = (await screen.findByRole("heading", { name: "Gym" })).closest("article")!;
   expect(within(card).getByText("“Forgot the photo at the gym; went with Sam”")).toBeTruthy();
+});
+
+/** A vacation by `ownerName`, to tell one queue item from another. */
+const from = (ownerName: string): VacationItem => ({ ...VACATION, id: ownerName, ownerName });
+
+const button = (name: string) => screen.getByRole<HTMLButtonElement>("button", { name });
+
+describe("after a decision", () => {
+  test("the item's buttons stay disabled until the queue without it answers", async () => {
+    let answer = (_queue: ReviewQueueResponse) => {};
+    const reloaded = new Promise<ReviewQueueResponse>((resolve) => (answer = resolve));
+    const loads = [Promise.resolve([from("Jordan"), from("Robin")]), reloaded];
+    const spies = stubApi({
+      reviewQueue: () => loads.shift()!,
+      waitingOnReply: answers<ReviewQueueResponse>([]),
+      decide: answers<DecideResponse>({ ok: true }),
+    });
+    const { user } = renderWithUser(<Review timezone="America/New_York" onQueue={vi.fn()} />);
+    await screen.findByText("from Jordan");
+
+    await user.click(button("Approve"));
+    await waitFor(() => expect(spies.reviewQueue).toHaveBeenCalledTimes(2));
+    expect(button("Approve").disabled).toBe(true);
+    await user.click(button("Approve"));
+    expect(spies.decide).toHaveBeenCalledTimes(1);
+
+    await act(async () => answer([from("Robin")]));
+    expect(screen.getByText("from Robin")).toBeTruthy();
+    expect(button("Approve").disabled).toBe(false);
+  });
+
+  test("a queue that then can't reload says so, not that the decision wasn't sent, and frees the buttons", async () => {
+    stubApi({
+      reviewQueue: answers<ReviewQueueResponse>([from("Jordan")], onOurSide),
+      waitingOnReply: answers<ReviewQueueResponse>([]),
+      decide: answers<DecideResponse>({ ok: true }),
+    });
+    const { user } = renderWithUser(<Review timezone="America/New_York" onQueue={vi.fn()} />);
+    await screen.findByText("from Jordan");
+
+    await user.click(button("Approve"));
+
+    expect(await screen.findByText("Review couldn't load")).toBeTruthy();
+    await waitFor(() => expect(button("Approve").disabled).toBe(false));
+    // Only the load says what went wrong.
+    expect(screen.getAllByText(/Something went wrong/)).toHaveLength(1);
+  });
+});
+
+describe("a refresh while an item is being read", () => {
+  /** The queue as `queues` answer it in turn, one per load, in the shell so a pull reloads it. */
+  async function reviewing(...queues: [ReviewQueueResponse, ...ReviewQueueResponse[]]) {
+    stubApi({ reviewQueue: answers(...queues), waitingOnReply: answers<ReviewQueueResponse>([]) });
+    const { user } = renderWithUser(
+      <PullToRefresh pullable timezone="America/New_York" header={<h1>Review</h1>} mainClassName="scroll gut">
+        <Review timezone="America/New_York" onQueue={vi.fn()} />
+      </PullToRefresh>,
+    );
+    await screen.findByText(/to review$/);
+    return user;
+  }
+
+  test("an item that arrives ahead of it leaves it shown, with the reason typed so far", async () => {
+    const user = await reviewing([from("Jordan")], [from("Robin"), from("Jordan")]);
+    await user.click(button("Reject"));
+    await user.type(screen.getByRole("textbox"), "Not now");
+
+    pullDown();
+
+    expect(await screen.findByText("2 of 2 to review")).toBeTruthy();
+    expect(screen.getByText("from Jordan")).toBeTruthy();
+    expect(screen.getByRole<HTMLTextAreaElement>("textbox").value).toBe("Not now");
+  });
+
+  test("once it has gone, the item now in its place shows, without the reason typed for it", async () => {
+    const user = await reviewing(
+      [from("Jordan"), from("Robin"), from("Kim")],
+      [from("Jordan"), from("Kim")],
+      [from("Jordan")],
+    );
+    await user.click(button("Skip ›"));
+    expect(screen.getByText("from Robin")).toBeTruthy();
+    await user.click(button("Reject"));
+    await user.type(screen.getByRole("textbox"), "Not now");
+
+    pullDown();
+    expect(await screen.findByText("2 of 2 to review")).toBeTruthy();
+    expect(screen.getByText("from Kim")).toBeTruthy();
+    expect(screen.queryByRole("textbox")).toBeNull();
+
+    // Past the queue's end now, so the last one shows.
+    await waitFor(() => expect(screen.getByRole("main").getAttribute("aria-busy")).toBeNull());
+    pullDown();
+    expect(await screen.findByText("1 of 1 to review")).toBeTruthy();
+    expect(screen.getByText("from Jordan")).toBeTruthy();
+  });
 });
