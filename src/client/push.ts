@@ -21,6 +21,8 @@ export interface Push {
   state: PushState;
   /** Call straight from a tap: iPhone asks for permission only then. Rejects if subscribing fails. */
   turnOn: () => Promise<void>;
+  /** Checks again, subscribing this device if notifications are allowed. */
+  check: () => void;
 }
 
 /**
@@ -130,7 +132,7 @@ export function usePush(): Push {
     }
   }, []);
 
-  return { state, turnOn };
+  return { state, turnOn, check };
 }
 
 /** For signing out: this device stops getting the account's pushes, and its icon their count. Never stops the sign-out. */

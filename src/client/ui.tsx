@@ -1,6 +1,6 @@
 // Small building blocks shared by several screens.
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { failureText } from "./api.ts";
 import { lastLoaded, loadAndRemember } from "./last-loaded.ts";
@@ -351,8 +351,9 @@ export function Sheet({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [close]);
-  // Until it's gone, so the page stays still while it slides away.
-  useEffect(holdPageStill, []);
+  // Until it's gone, so the page stays still while it slides away. In the same
+  // commit as the sheet, so a return to the front never misses that it's open.
+  useLayoutEffect(holdPageStill, []);
 
   // On the body, so a sheet opened from inside a card or list isn't inside it.
   return createPortal(

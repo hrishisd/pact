@@ -4,7 +4,7 @@
 // header's Back does. Each entry's state carries the whole route; a fresh load
 // (a typed or shared URL, no state) derives it from the path instead.
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useState, type RefObject } from "react";
 import { APP_PATHS } from "../shared/api.ts";
 
 export type TabId = "today" | "pacts" | "review" | "ledgers";
@@ -43,6 +43,8 @@ interface Entry {
   route: Route;
   /** True when the app made this entry, so the one before it is the route without its top page. */
   inApp: boolean;
+  /** How far down its screen was when another was opened from it, for Back to return to; unset before that. */
+  scrollTop?: number;
 }
 
 /** The address of `page`, for its history entry. */
@@ -187,11 +189,12 @@ export function inviteTokenFromPath(pathname: string): string | null {
 
 function currentEntry(): Entry {
   const state = window.history.state as Partial<Entry> | null;
-  if (state?.route) return { route: state.route, inApp: state.inApp === true };
+  if (state?.route) return { route: state.route, inApp: state.inApp === true, scrollTop: state.scrollTop };
   return { route: routeFromPath(window.location.pathname), inApp: false };
 }
 
-export function useNavigation() {
+/** `scroller` is the scroll area every screen is shown in. */
+export function useNavigation(scroller: RefObject<HTMLElement | null>) {
   const [entry, setEntry] = useState(currentEntry);
 
   useEffect(() => {
@@ -200,7 +203,14 @@ export function useNavigation() {
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
+  // Each screen opens at its top, or on Back where it was left, if what it
+  // last loaded is still remembered (last-loaded.ts) to fill it at once.
+  useLayoutEffect(() => {
+    if (scroller.current) scroller.current.scrollTop = entry.scrollTop ?? 0;
+  }, [entry]);
+
   const go = useCallback((route: Route) => {
+    window.history.replaceState({ ...currentEntry(), scrollTop: scroller.current?.scrollTop } satisfies Entry, "");
     const next: Entry = { route, inApp: true };
     window.history.pushState(next, "", routePath(route));
     setEntry(next);

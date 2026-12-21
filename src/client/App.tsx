@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { API_PATHS, APP_PATHS, OURA_RECONNECT_PATH, type MeResponse } from "../shared/api.ts";
 import type { LocalDate } from "../shared/types.ts";
-import { ApiError, api, failureText, signInWithGoogle, signOut } from "./api.ts";
+import { ApiError, api, failureText, onSessionEnded, signInWithGoogle, signOut } from "./api.ts";
 import { AnkiReconnectForm } from "./anki.tsx";
 import { AppleHealthPage, lastUploadText } from "./apple-health.tsx";
 import { loadReviewQueue, onReviewCount } from "./app-badge.ts";
@@ -13,17 +13,8 @@ import { EvidencePage } from "./EvidencePage.tsx";
 import { ExcusePage } from "./ExcusePage.tsx";
 import { formatDate, formatDay, initial } from "./format.ts";
 import { FriendsSection } from "./Friends.tsx";
-import {
-  BackIcon,
-  CardsIcon,
-  GoogleIcon,
-  HeartIcon,
-  LedgersIcon,
-  PactsIcon,
-  ReviewIcon,
-  RingIcon,
-  TodayIcon,
-} from "./icons.tsx";
+import { GoogleSignIn } from "./google-sign-in.tsx";
+import { BackIcon, CardsIcon, HeartIcon, LedgersIcon, PactsIcon, ReviewIcon, RingIcon, TodayIcon } from "./icons.tsx";
 import { InvitePage } from "./InvitePage.tsx";
 import type { ItemOpeners } from "./item-page.tsx";
 import { NotificationsAlert, NotificationsPage, NotificationsSection } from "./Notifications.tsx";
@@ -59,6 +50,8 @@ export function App() {
       setSession({ kind: "failed", error });
     }
   }, []);
+
+  useEffect(() => onSessionEnded(() => setSession({ kind: "signed-out" })), []);
 
   useEffect(() => {
     void load();
@@ -110,24 +103,13 @@ export function App() {
 // ---------- Sign in ----------
 
 function SignIn() {
-  const [busy, setBusy] = useState(false);
   return (
     <Centered>
       <div className="brand">
         <h1>Pact</h1>
         <p className="muted">Commitments with money on the line, checked by your friends.</p>
       </div>
-      <button
-        className="btn block google"
-        disabled={busy}
-        onClick={() => {
-          setBusy(true);
-          signInWithGoogle().catch(() => setBusy(false));
-        }}
-      >
-        <GoogleIcon />
-        Sign in with Google
-      </button>
+      <GoogleSignIn signIn={signInWithGoogle} />
       <p className="muted small">Pact is invite-only for now.</p>
     </Centered>
   );
@@ -195,7 +177,8 @@ function Shell({
   onProfile: (p: MeResponse) => void;
   onSignedOut: () => void;
 }) {
-  const nav = useNavigation();
+  const scroller = useRef<HTMLElement>(null);
+  const nav = useNavigation(scroller);
   const { tab, page } = nav;
   // A vacation's decision or question opens /profile: the sheet over Today.
   const [profileOpen, setProfileOpen] = useState(() => opensProfileSheet(window.location.pathname));
@@ -402,6 +385,7 @@ function Shell({
     <div className="app">
       {/* A tab has pull to refresh; a page opened from one doesn't. Both refresh by themselves when due. */}
       <PullToRefresh
+        scroller={scroller}
         pullable={page === undefined}
         timezone={profile.timezone}
         mainClassName={foot ? "scroll gut has-foot" : "scroll gut"}
@@ -569,11 +553,29 @@ function ProfileSheet({
 }) {
   const [changing, setChanging] = useState(false);
   const [zone, setZone] = useState(profile.timezone);
-  const [signingOut, setSigningOut] = useState(false);
   const { save, saving, error } = useSaveTimezone(profile, (next) => {
     onProfile(next);
     setChanging(false);
   });
+  const {
+    busy: signingOut,
+    error: signOutError,
+    run: leave,
+  } = useSend(
+    async () => {
+      // First, while there's still a session: a signed-out phone shouldn't get this account's pushes.
+      await forgetThisDevice();
+      try {
+        await signOut();
+      } catch (failure) {
+        // Still signed in, so this phone gets their pushes again.
+        push.check();
+        throw failure;
+      }
+      onSignedOut();
+    },
+    (failure) => `Couldn't sign out. ${failureText(failure, "Check your connection and try again.")}`,
+  );
   const lastVacation = loadedData(useLoad(api.lastVacation, API_PATHS.lastVacation).state) ?? null;
 
   return (
@@ -627,17 +629,8 @@ function ProfileSheet({
         )}
       </section>
 
-      <button
-        className="btn block danger"
-        disabled={signingOut}
-        onClick={() => {
-          setSigningOut(true);
-          // First, while there's still a session: a signed-out phone shouldn't get this account's pushes.
-          forgetThisDevice()
-            .then(signOut)
-            .then(onSignedOut, () => setSigningOut(false));
-        }}
-      >
+      {signOutError && <p className="error">{signOutError}</p>}
+      <button className="btn block danger" disabled={signingOut} onClick={() => leave()}>
         Sign out
       </button>
     </Sheet>

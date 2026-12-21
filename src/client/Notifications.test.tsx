@@ -17,7 +17,9 @@ function settings(enabled: boolean): NotificationsResponse {
 }
 
 function showSection() {
-  return renderWithUser(<NotificationsSection push={{ state: "on", turnOn: vi.fn() }} onSetUp={vi.fn()} />);
+  return renderWithUser(
+    <NotificationsSection push={{ state: "on", turnOn: vi.fn(), check: vi.fn() }} onSetUp={vi.fn()} />,
+  );
 }
 
 /** An answer the test holds until it calls `release` (or `fail`). */

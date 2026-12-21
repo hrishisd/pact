@@ -138,6 +138,21 @@ export function daysText(firstDate: LocalDate, lastDate: LocalDate): string {
   return firstDate === lastDate ? formatDate(firstDate) : `${formatDate(firstDate)} to ${formatDate(lastDate)}`;
 }
 
+// Making an Intl.DateTimeFormat is slow, and a heat map words every one of its
+// days each second, so each is kept, by timezone and options. No eviction:
+// both are few. (The core's calendar.ts keeps its own, by timezone alone.)
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
+function formatterIn(timeZone: string | undefined, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const make = () => new Intl.DateTimeFormat("en-US", { timeZone, ...options });
+  // Not kept: the device's timezone can change while Pact stays open.
+  if (timeZone === undefined) return make();
+  const key = `${timeZone} ${JSON.stringify(options)}`;
+  const formatter = formatters.get(key) ?? make();
+  formatters.set(key, formatter);
+  return formatter;
+}
+
 /**
  * `instant` (an ISO string, or ms) formatted in `timeZone` with `options`, as
  * a lookup of its parts: `part("hour")`, or "" for a part it doesn't have.
@@ -148,7 +163,7 @@ export function partsIn(
   timeZone: string | undefined,
   options: Intl.DateTimeFormatOptions,
 ): (type: Intl.DateTimeFormatPartTypes) => string {
-  const parts = new Intl.DateTimeFormat("en-US", { timeZone, ...options }).formatToParts(new Date(instant));
+  const parts = formatterIn(timeZone, options).formatToParts(new Date(instant));
   return (type) => parts.find((p) => p.type === type)?.value ?? "";
 }
 
