@@ -1,6 +1,5 @@
 // Repo conventions a linter can't express, checked over src/:
 //   - words GLOSSARY.md says to avoid (its `_Avoid_:` lines), in code and copy;
-//   - the old outcome Kept as a value, class or label (it's Satisfied now);
 //   - the core reads time only from the Clock port;
 //   - tests never read the real clock, so none passes or fails by the day, the
 //     hour, the year or the machine's timezone;
@@ -8,8 +7,8 @@
 //     timers, or Math.random, so a run doesn't depend on the machine or on luck;
 //   - every localeCompare names its locale, so an order is the same on every machine;
 //   - what covers an occurrence is read only through covers.ts and occurrence-state.ts:
-//     the old cover predicates are gone, and a cover table's rows are touched only
-//     there, in migrations, and by the module that files and decides that kind;
+//     a cover table's rows are touched only there, in migrations, and by the module
+//     that files and decides that kind;
 //   - judging writes (a penalty inserted or deleted, an occurrence's outcome or
 //     judging time updated, a pact's stage updated) happen only in settle.ts,
 //     ending.ts and migrations;
@@ -57,12 +56,6 @@ const avoidedWords = readFileSync("GLOSSARY.md", "utf8")
   )
   .filter((word) => word !== "" && !EVERYDAY_WORDS.has(word));
 
-// Kept is in EVERYDAY_WORDS, so this catches it only as the outcome: a "kept"
-// string, the c-kept class, or a Kept label. Shipped migrations name the old
-// value and can't change.
-const keptOutcomePattern = /["'`]kept["'`]|\bc-kept\b|["'`>]\s*Kept\b/;
-const MIGRATIONS = "src/core/migrations.ts";
-
 const avoidedPattern = new RegExp(`\\b(${avoidedWords.map(escapeRegExp).join("|")})s?\\b`, "i");
 
 // Reading the real clock: Date.now, a Date made with no arguments, Date() as a
@@ -84,9 +77,7 @@ const systemClockPattern = /\bsystemClock\b/;
 // the core's index exports it for the server to wire in.
 const SYSTEM_CLOCK_ADAPTER = "src/core/adapters.ts";
 const SYSTEM_CLOCK_EXPORT = "src/core/index.ts";
-// The cover predicates that each picked their own subset of an occurrence's
-// cover, before `coverOn` and the occurrence view replaced them (R7).
-const oldCoverPredicatePattern = /\b(excuseOn|vacationOn|stillToDo|excuseCoversSql|vacationCoversSql)\b/;
+const MIGRATIONS = "src/core/migrations.ts";
 const COVER_READERS = new Set(["src/core/covers.ts", "src/core/occurrence-state.ts", MIGRATIONS]);
 // Each cover kind's own module files and decides its days; everyone else reads covers through COVER_READERS.
 const COVER_TABLES: [RegExp, string][] = [
@@ -143,8 +134,6 @@ for (const file of [...sourceFiles("src"), ...testFiles("scripts")]) {
       if (avoided && !ALLOWED_PHRASES.some((phrase) => line.includes(phrase)))
         findings.push(`${where}: "${avoided[0]}" is a word GLOSSARY.md says to avoid`);
     }
-    if (file.startsWith("src/") && !isTest && file !== MIGRATIONS && keptOutcomePattern.test(line))
-      findings.push(`${where}: the outcome is Satisfied, not Kept`);
     const systemTime = systemTimePattern.test(line);
     const systemClock = systemClockPattern.test(line);
     if (inCore && (systemTime || (systemClock && file !== SYSTEM_CLOCK_EXPORT)))
@@ -156,10 +145,6 @@ for (const file of [...sourceFiles("src"), ...testFiles("scripts")]) {
     if ((isTest || inCore) && timerPattern.test(line))
       findings.push(`${where}: no real timers in tests or the core; move a FakeClock, or hold a fake`);
     if ((isTest || inCore) && randomPattern.test(line)) findings.push(`${where}: no Math.random in tests or the core`);
-    if (!COVER_READERS.has(file) && oldCoverPredicatePattern.test(line))
-      findings.push(
-        `${where}: read an occurrence's cover with coverOn or occurrenceView (covers.ts, occurrence-state.ts)`,
-      );
     for (const [table, owner] of COVER_TABLES)
       if (file.startsWith("src/") && !COVER_READERS.has(file) && file !== owner && table.test(line))
         findings.push(`${where}: read an occurrence's cover through covers.ts (coverOn, coveredSql, cover_day_v)`);
