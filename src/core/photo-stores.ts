@@ -57,11 +57,13 @@ export interface R2Bucket {
 export function r2PhotoStore(
   { bucket, endpoint, accessKeyId, secretAccessKey }: R2Bucket,
   clock: Clock,
-  fetch: (request: Request) => Promise<Response> = globalThis.fetch,
+  fetch: (request: Request, init: { signal: AbortSignal }) => Promise<Response> = globalThis.fetch,
   timeoutMs = 30_000,
 ): PhotoStore {
   const client = new AwsClient({ accessKeyId, secretAccessKey, service: "s3", region: "auto" });
   const objectUrl = (photoId: string) => `${endpoint.replace(/\/+$/, "")}/${bucket}/${photoId}`;
+  /** Given to fetch, not to the signed Request: garbage collection takes a timeout only a Request holds, and it never fires. */
+  const timeout = () => ({ signal: AbortSignal.timeout(timeoutMs) });
   /** aws4fetch's X-Amz-Date form, e.g. 20260105T230000Z. */
   const signedAt = () =>
     clock
@@ -79,8 +81,8 @@ export function r2PhotoStore(
           headers: { "content-type": photo.contentType },
           body: photo.bytes as Uint8Array<ArrayBuffer>,
           aws: { datetime: signedAt() },
-          signal: AbortSignal.timeout(timeoutMs),
         }),
+        timeout(),
       );
       if (!response.ok) throw new Error(`R2 refused to store photo ${photoId}: ${response.status}`);
       return { photoId, receivedAt };
@@ -92,8 +94,8 @@ export function r2PhotoStore(
         await client.sign(objectUrl(photoId), {
           method: "GET",
           aws: { datetime: signedAt() },
-          signal: AbortSignal.timeout(timeoutMs),
         }),
+        timeout(),
       );
       if (response.status === 404) return null;
       if (!response.ok) throw new Error(`R2 refused to fetch photo ${photoId}: ${response.status}`);

@@ -16,7 +16,8 @@ export interface VapidKeys {
 
 interface WebPushOptions {
   /** Replaceable so tests stay offline. */
-  fetch?: (request: Request) => Promise<Response>;
+  fetch?: (request: Request, init: { signal: AbortSignal }) => Promise<Response>;
+  timeoutMs?: number;
   log?: (line: string) => void;
 }
 
@@ -31,7 +32,7 @@ const MAX_BODY_CHARS = 300;
 const RECORD_SIZE = 4096;
 
 export function webPushNotifier(vapid: VapidKeys, clock: Clock, options: WebPushOptions = {}): Notifier {
-  const { fetch = globalThis.fetch, log = (line) => console.log(line) } = options;
+  const { fetch = globalThis.fetch, timeoutMs = SEND_TIMEOUT_MS, log = (line) => console.log(line) } = options;
 
   /** Whether the push service took it, refused it for good, or says the device is gone. Throws when a retry could help. */
   const send = async (message: Buffer, device: PushDevice): Promise<"sent" | "refused" | "expired"> => {
@@ -47,8 +48,9 @@ export function webPushNotifier(vapid: VapidKeys, clock: Clock, options: WebPush
           Urgency: "high",
         },
         body: new Uint8Array(encryptForDevice(message, device)),
-        signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
       }),
+      // Given to fetch, not to the Request: garbage collection takes a timeout only a Request holds, and it never fires.
+      { signal: AbortSignal.timeout(timeoutMs) },
     );
     if (response.ok) return "sent";
     if (response.status === 404 || response.status === 410) return "expired";

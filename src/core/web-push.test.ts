@@ -5,6 +5,7 @@ import { createDecipheriv, createECDH, createHash, createPublicKey, hkdfSync, ve
 import { describe, expect, test } from "vitest";
 import type { NotificationOf, PushDevice } from "./ports.ts";
 import { FakeClock } from "./testing/fakes.ts";
+import { hangingServer } from "./testing/hanging-server.ts";
 import { encryptForDevice, webPushNotifier } from "./web-push.ts";
 
 const NOW = new Date("2026-01-05T23:00:00Z");
@@ -230,4 +231,16 @@ describe("what the push service answers", () => {
       expect(logs.join("\n")).not.toContain("/phone");
     },
   );
+});
+
+test("a push service that never answers fails the send, even after a garbage collection", async () => {
+  const endpoint = await hangingServer();
+  const notifier = webPushNotifier({ ...vapid, subject: "mailto:operator@example.test" }, new FakeClock(NOW), {
+    timeoutMs: 200,
+    log: () => {},
+  });
+
+  const report = await notifier.deliver(notification, [{ ...browserDevice("phone"), endpoint }]);
+
+  expect(report.failed).toEqual([{ endpoint, error: expect.stringContaining("TimeoutError") }]);
 });
