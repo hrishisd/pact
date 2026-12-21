@@ -140,7 +140,8 @@ function todayAlerts(ctx: CoreContext, ownerId: AccountId, now: Date, billAlerts
   // A connection matters only while an Active pact is judged from it.
   const problemWith = (service: ConnectionService) =>
     activePactsUsing(ctx, ownerId, service) > 0 ? connectionProblem(ctx, ownerId, service) : null;
-  const connectionAlerts = (["oura", "anki", "apple_health"] as const).flatMap((service): TodayAlert[] => {
+  const services = Object.values(SERVICE_OF_KIND).filter((service) => service !== null);
+  const connectionAlerts = services.flatMap((service): TodayAlert[] => {
     const status = problemWith(service);
     return status ? [{ kind: "connection", service, status }] : [];
   });
