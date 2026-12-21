@@ -195,7 +195,8 @@ function Shell({
   onProfile: (p: MeResponse) => void;
   onSignedOut: () => void;
 }) {
-  const nav = useNavigation();
+  const scroller = useRef<HTMLElement>(null);
+  const nav = useNavigation(scroller);
   const { tab, page } = nav;
   // A vacation's decision or question opens /profile: the sheet over Today.
   const [profileOpen, setProfileOpen] = useState(() => opensProfileSheet(window.location.pathname));
@@ -402,6 +403,7 @@ function Shell({
     <div className="app">
       {/* A tab has pull to refresh; a page opened from one doesn't. Both refresh by themselves when due. */}
       <PullToRefresh
+        scroller={scroller}
         pullable={page === undefined}
         timezone={profile.timezone}
         mainClassName={foot ? "scroll gut has-foot" : "scroll gut"}

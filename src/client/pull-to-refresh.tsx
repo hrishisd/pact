@@ -9,7 +9,16 @@
 // a reload (coming-back.ts), with the same bar: quietly, trying once more if
 // it fails.
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { useReloadWhenDue } from "./coming-back.ts";
 
 /** How far the content must be pulled, in px after resistance, for letting go to refresh. */
@@ -60,12 +69,15 @@ export function useRefresh(refresh: Refresh): void {
  * runs once it settles, if still due. Touch only: a mouse never pulls.
  */
 export function PullToRefresh({
+  scroller,
   pullable,
   timezone,
   header,
   mainClassName,
   children,
 }: {
+  /** Set to the scroll area, for a caller that scrolls it. */
+  scroller?: RefObject<HTMLElement | null>;
   pullable: boolean;
   timezone: string;
   /** What goes inside the header. */
@@ -73,7 +85,8 @@ export function PullToRefresh({
   mainClassName: string;
   children: ReactNode;
 }) {
-  const scroll = useRef<HTMLElement>(null);
+  const ownScroller = useRef<HTMLElement>(null);
+  const scroll = scroller ?? ownScroller;
   const content = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   const current = useRef<Refresh | null>(null);

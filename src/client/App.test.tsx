@@ -1,16 +1,21 @@
-import { screen } from "@testing-library/react";
-import { expect, test, vi } from "vitest";
+import { act, screen } from "@testing-library/react";
+import { describe, expect, test, vi } from "vitest";
 import type {
+  FriendsResponse,
+  LastVacationResponse,
   LedgersResponse,
   MeResponse,
+  NotificationsResponse,
+  PactResponse,
   PactsResponse,
   ReviewQueueResponse,
   TodayResponse,
+  VacationsResponse,
   WaitingOnReplyResponse,
 } from "../shared/api.ts";
 import { APP_PATHS } from "../shared/api.ts";
 import { App } from "./App.tsx";
-import { answers, onOurSide, renderWithUser, stubApi } from "./testing/render.tsx";
+import { answers, endSheetSlides, onOurSide, renderWithUser, stubApi } from "./testing/render.tsx";
 
 const me: MeResponse = {
   email: "me@example.test",
@@ -63,4 +68,65 @@ test("until Today first loads, and if that load fails, Today's header shows the 
 
   expect(await screen.findByText("Today couldn't load")).toBeTruthy();
   expect(screen.getByText("Sat Nov 21")).toBeTruthy();
+});
+
+describe("each screen's scroll position", () => {
+  /** The app on Pacts, whose one pact opens a page. */
+  async function onPacts() {
+    window.history.replaceState(null, "", APP_PATHS.pacts);
+    stubApi({
+      me: answers(me),
+      today: answers<TodayResponse>(onOurSide),
+      pacts: answers<PactsResponse>([
+        {
+          id: "gym",
+          name: "Gym",
+          schedule: { kind: "weekly-count", target: 3 },
+          penaltyCents: 500,
+          stage: "active",
+          editWindowClosesAt: null,
+        },
+      ]),
+      pact: answers<PactResponse>(onOurSide),
+      reviewQueue: answers<ReviewQueueResponse>([]),
+      waitingOnReply: answers<WaitingOnReplyResponse>([]),
+      ledgers: answers<LedgersResponse>([]),
+      // What the Profile sheet loads.
+      vacations: answers<VacationsResponse>(onOurSide),
+      lastVacation: answers<LastVacationResponse>(onOurSide),
+      friends: answers<FriendsResponse>(onOurSide),
+      notifications: answers<NotificationsResponse>(onOurSide),
+    });
+    const { user } = renderWithUser(<App />);
+    await screen.findByRole("button", { name: /^Gym/ });
+    return user;
+  }
+  const main = () => screen.getByRole("main");
+
+  test("a page opens at the top, and Back returns to where the tab was left", async () => {
+    const user = await onPacts();
+    main().scrollTop = 170;
+
+    await user.click(screen.getByRole("button", { name: /^Gym/ }));
+    expect(screen.getByRole("heading", { name: "Gym" })).toBeTruthy();
+    expect(main().scrollTop).toBe(0);
+
+    main().scrollTop = 40;
+    await user.click(screen.getByRole("button", { name: "Back" }));
+    await screen.findByRole("heading", { name: "Pacts" });
+    expect(main().scrollTop).toBe(170);
+  });
+
+  test("another tab opens at the top; a sheet opening and closing moves nothing", async () => {
+    const user = await onPacts();
+    main().scrollTop = 170;
+
+    await user.click(screen.getByRole("button", { name: "Profile" }));
+    await user.click(await screen.findByRole("button", { name: "Done" }));
+    act(() => endSheetSlides());
+    expect(main().scrollTop).toBe(170);
+
+    await user.click(screen.getByRole("button", { name: "Ledgers" }));
+    expect(main().scrollTop).toBe(0);
+  });
 });
