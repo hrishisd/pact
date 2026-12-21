@@ -23,11 +23,11 @@
     "prepare": "git config core.hooksPath .githooks 2>/dev/null || true"
   },
   "dependencies": {
-    "@hono/node-server": "^2.1.5",
+    "@hono/node-server": "^2.1.13",
     "aws4fetch": "^1.0.20",
     "better-auth": "^1.7.14",
     "better-sqlite3": "^12.11.1",
-    "hono": "^4.13.14",
+    "hono": "^4.13.27",
     "nodemailer": "^10.5.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
@@ -48,7 +48,7 @@
     "lint-staged": "^17.6.0",
     "prettier": "^3.9.10",
     "typescript": "^7.0.2",
-    "vite": "^8.3.5",
+    "vite": "^8.3.8",
     "vitest": "^5.0.5"
   },
   "lint-staged": {
