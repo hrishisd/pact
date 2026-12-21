@@ -26,7 +26,7 @@ export interface Cover {
 
 /** What a cover of each kind does to its occurrences while it waits. */
 interface CoverPolicy {
-  /** Whether Today keeps the To do card, and reminders keep firing, while it waits. One flag, read by both (R7). */
+  /** Whether Today keeps the To do card, and reminders keep firing, while it waits. One flag, read by both. */
   keepsToDoWhileWaiting: boolean;
 }
 
@@ -34,7 +34,7 @@ const COVER_POLICIES: Record<CoverKind, CoverPolicy> = {
   // The owner asked for the day off now: Today lists it under Waiting for approval, and it isn't theirs to do.
   excuse: { keepsToDoWhileWaiting: false },
   // A vacation is filed ahead and may not be approved in time: its days keep their To do cards
-  // and reminders until it is (vacation spec, "Judging and money" and "Today").
+  // and reminders until it is.
   vacation: { keepsToDoWhileWaiting: true },
 };
 
@@ -122,10 +122,10 @@ export function coveredSql(pact: string, date: string, state: "waiting" | "appro
  * SQL: when the 48-hour excuse window of the occurrence of pact `pact` on
  * `date`, judged at `judgedAt` (SQL expressions; ISO strings), opens: the
  * later of its judging and the rejection or withdrawal of a vacation that
- * covered it while it waited (R3). A rejected or withdrawn excuse doesn't
- * move it (v0:256), and nothing reopens it once its penalty is on a bill: a
+ * covered it while it waited. A rejected or withdrawn excuse doesn't
+ * move it, and nothing reopens it once its penalty is on a bill: a
  * billed penalty can't be excused (`settle`). Bills now wait out a reopened
- * window, but bills made before R3 may hold a released penalty. Every read
+ * window, but older bills may hold a released penalty. Every read
  * of the window goes through here or `excusableUntil`. It reads vacation_day,
  * not `cover_day_v`: under an aggregate, SQLite scans the whole view for each
  * occurrence.
@@ -165,8 +165,8 @@ export function moveCovers(ctx: CoreContext, pactId: string, from: LocalDate, to
  * Deletes the excuse and vacation days on the pact's occurrences dated
  * `from` onward that its schedule no longer has (`scheduled` says which it
  * has), unless judged: a change took the day off, and one that adds it back
- * finds it not covered (vac:61). A cover left with no days is moot, and the
- * command's `withdrawMoot` withdraws it (R8).
+ * finds it not covered (docs/behaviour.md). A cover left with no days is moot, and the
+ * command's `withdrawMoot` withdraws it.
  */
 export function uncoverRemovedDays(
   ctx: CoreContext,

@@ -11,7 +11,7 @@ import { ownerWithAnki } from "./testing/anki-pact.ts";
 import { bedtimePact, ownerWithOura, sleep } from "./testing/bedtime-pact.ts";
 import { EVERY_DAY, MON_WED_FRI, ownerWithReviewers, photo } from "./testing/camera-pact.ts";
 import type { Scenario } from "./testing/scenario.ts";
-import { changed, ok, pactOf, penalties, penaltyDays } from "./testing/queries.ts";
+import { cardsUnder, changed, ok, pactOf, penalties, penaltyDays } from "./testing/queries.ts";
 import { changeRequestIdOf, scenario } from "./testing/scenario.ts";
 
 /** An every-day $5 Gym pact made Mon 09:00, its edit window long closed by Thu 15:00. */
@@ -23,7 +23,7 @@ async function dailyGym(s: Scenario) {
 }
 
 describe("a stricter change applies at once, from the first occurrence not open yet", () => {
-  test("the spec's example: raising the penalty at 3pm Thursday on a daily pact → Thursday still costs $5, Friday $10", async () => {
+  test("raising the penalty at 3pm Thursday on a daily pact → Thursday still costs $5, Friday $10", async () => {
     const s = scenario();
     const { owner, reviewer, gym } = await dailyGym(s);
 
@@ -38,12 +38,8 @@ describe("a stricter change applies at once, from the first occurrence not open 
       newTerms: { appliesFrom: s.date("Fri"), todayKeepsCents: 500 },
     });
     // Today's card keeps today's terms.
-    expect(owner.today().sections).toEqual([
-      {
-        kind: "to-do",
-        cards: [expect.objectContaining({ pactId: gym, occurrenceDate: s.date("Thu"), penaltyCents: 500 })],
-      },
-      expect.objectContaining({ kind: "missed" }),
+    expect(cardsUnder(owner, "must-do")).toEqual([
+      expect.objectContaining({ pactId: gym, occurrenceDate: s.date("Thu"), amountCents: 500 }),
     ]);
     expect(reviewer.reviewQueue()).toEqual([]);
 

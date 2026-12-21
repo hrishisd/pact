@@ -229,7 +229,7 @@ describe("a Camera day", () => {
       verdict: excused("Tue 00:00"),
     },
     {
-      name: "Excused, then its waiting evidence approved: Satisfied (vacation spec)",
+      name: "Excused, then its waiting evidence approved: Satisfied",
       facts: cameraDay({
         cover: cover("approved", "Mon 10:00"),
         evidence: [evidence("Mon 20:00", "approved", "Tue 09:00")],

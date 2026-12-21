@@ -12,7 +12,7 @@ import { bedtimePact, ownerWithOura, sleep } from "./testing/bedtime-pact.ts";
 import { cameraPact, MON_WED_FRI, ownerWithReviewers, photo } from "./testing/camera-pact.ts";
 import { failOnCall } from "./testing/fakes.ts";
 import { scenario, type AccountHandle, type Scenario } from "./testing/scenario.ts";
-import { cards, changed, ok, pactOf } from "./testing/queries.ts";
+import { cards, cardsUnder, changed, ok, pactOf } from "./testing/queries.ts";
 
 /** The reminders the owner was sent, as pact and occurrence date. */
 function reminders(s: Scenario, owner: AccountHandle) {
@@ -190,7 +190,7 @@ describe("reminders on a Fixed days Camera pact", () => {
     ok(await owner.fileExcuse(gym, { from: s.date("Wed"), to: s.date("Wed"), reason: "Sick" }, []));
 
     await s.advanceTo("Wed 12:00");
-    expect(cards(owner, "to-do")).toEqual([]);
+    expect(cardsUnder(owner, "must-do")).toEqual([]);
     await s.advanceTo("Wed 17:00");
     await s.advanceTo("Wed 18:00");
 
@@ -212,7 +212,9 @@ describe("reminders on a Fixed days Camera pact", () => {
     );
 
     await s.advanceTo("Mon+1 12:00");
-    expect(cards(owner, "to-do")).toEqual([expect.objectContaining({ pactId: gym, occurrenceDate: s.date("Mon+1") })]);
+    expect(cardsUnder(owner, "must-do")).toEqual([
+      expect.objectContaining({ pactId: gym, occurrenceDate: s.date("Mon+1") }),
+    ]);
     await s.advanceTo("Mon+1 17:00");
     await s.advanceTo("Mon+1 18:00");
 
@@ -244,7 +246,7 @@ describe("reminders on a Fixed days Camera pact", () => {
 });
 
 describe("reminders on a bedtime pact", () => {
-  test("fire every scheduled night Oura hasn't judged yet, but not one it already has (R7)", async () => {
+  test("fire every scheduled night Oura hasn't judged yet, but not one it already has", async () => {
     const s = scenario();
     const { owner, bed } = await bedtimeWithReminders(s, "00:00", ["23:30"], ["mon", "tue", "wed"]);
     // In bed at 22:00 on Monday, and the ring synced before the reminder.

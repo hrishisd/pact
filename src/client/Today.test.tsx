@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { RUN_PACT_HEALTH_URL, type Json, type LedgerResponse, type TodayResponse } from "../shared/api.ts";
-import type { CheckNowResult, TodayToDoCard } from "../shared/types.ts";
+import type { CheckNowResult, TodayNoSleepDataCard, TodayToDoCard } from "../shared/types.ts";
 import { PullToRefresh } from "./pull-to-refresh.tsx";
 import {
   answers,
@@ -23,13 +23,28 @@ const TODAY: TodayResponse = {
   alerts: [],
   sections: [
     {
-      kind: "to-do",
+      kind: "needs-action",
+      cards: [
+        {
+          kind: "missed",
+          pactId: "gym",
+          name: "Gym",
+          amountCents: 500,
+          occurrenceDate: "2026-01-04",
+          missedAt: "2026-01-05T05:00:00Z",
+          excusableUntil: "2026-01-07T05:00:00Z",
+          detail: null,
+        },
+      ],
+    },
+    {
+      kind: "must-do",
       cards: [
         {
           kind: "anki",
           pactId: "spanish",
           name: "Spanish",
-          penaltyCents: 500,
+          amountCents: 500,
           editWindowClosesAt: null,
           occurrenceDate: "2026-01-05",
           dueAt: "2026-01-06T05:00:00Z",
@@ -39,6 +54,7 @@ const TODAY: TodayResponse = {
           lastCheck: null,
         },
       ],
+      totalCents: 500,
     },
     {
       // Due Wednesday: it can be paid today.
@@ -53,20 +69,7 @@ const TODAY: TodayResponse = {
           billedOn: "2026-01-01",
         },
       ],
-    },
-    {
-      kind: "missed",
-      cards: [
-        {
-          pactId: "gym",
-          name: "Gym",
-          penaltyCents: 500,
-          occurrenceDate: "2026-01-04",
-          missedAt: "2026-01-05T05:00:00Z",
-          excusableUntil: "2026-01-07T05:00:00Z",
-          detail: null,
-        },
-      ],
+      totalCents: 1000,
     },
   ],
   waiting: [],
@@ -208,21 +211,22 @@ const OURA_WAITING: TodayResponse = {
   ...TODAY,
   sections: [
     {
-      kind: "no-sleep-data",
+      kind: "needs-action",
       cards: [
         {
+          kind: "no-sleep-data",
           pactId: "bed",
           name: "In bed by 11",
-          penaltyCents: 1000,
+          amountCents: 1000,
           evidenceKind: "oura",
           connectionProblem: null,
           occurrenceDate: "2026-01-04",
           closesAt: "2026-01-05T23:00:00Z",
-          tonight: null,
         },
       ],
     },
-    ...TODAY.sections,
+    // In place of TODAY's own Needs action.
+    ...TODAY.sections.slice(1),
   ],
 };
 const UNREACHABLE = { ok: false, reason: "unreachable" } as const;
@@ -679,40 +683,23 @@ describe("Today's headings", () => {
     };
   }
 
-  test("a Missed day is under Needs action; what's due today and what can wait each have a heading and a total", async () => {
-    const piano: Json<TodayToDoCard> = {
-      kind: "evidence",
-      evidenceKind: "camera",
-      pactId: "piano",
-      name: "Piano",
-      penaltyCents: 500,
-      // Two days short of three.
-      penaltyIfMissedCents: 1000,
-      editWindowClosesAt: null,
-      occurrenceDate: "2026-01-05",
-      dueAt: "2026-01-12T05:00:00Z",
-      dueBy: null,
-      period: { scheduleKind: "weekly-count", sessions: 1, waiting: 0, target: 3, daysLeft: 7, spareDays: 5 },
-    };
-    const [toDo, couldDo, missed] = TODAY.sections;
+  test("each heading shows its rows as the core orders them; only Must do and Could do show a total", async () => {
     stubApi({
       today: answers({
         ...TODAY,
         sections: [
-          toDo!,
-          { kind: "could-do", cards: [...(couldDo as Extract<typeof couldDo, { kind: "could-do" }>).cards, piano] },
-          missed!,
+          ...TODAY.sections,
           {
-            kind: "automatic",
+            kind: "coming-up",
             cards: [
               {
-                pactId: "bed",
-                name: "Bedtime",
-                penaltyCents: 1000,
+                kind: "coming-up",
+                pactId: "swim",
+                name: "Swim",
+                amountCents: 700,
                 editWindowClosesAt: null,
-                occurrenceDate: "2026-01-05",
-                dueAt: "2026-01-06T05:30:00Z",
-                inBedBy: "00:30",
+                opensOn: "2026-01-11",
+                startDate: null,
               },
             ],
           },
@@ -722,11 +709,39 @@ describe("Today's headings", () => {
     });
     renderToday();
     expect(await underHeading("Needs action")).toEqual({ names: ["Gym"], total: "" });
-    expect(await underHeading("Must do today")).toEqual({ names: ["Spanish", "Bedtime"], total: "$15" });
-    expect(await underHeading("Could do today")).toEqual({ names: ["Pay Sam", "Piano"], total: "$20" });
-    const pianoRow = await card("Piano");
-    expect(pianoRow.textContent).toContain("$10");
-    expect(pianoRow.textContent).toContain("1 of 3 · 5 spare days");
+    expect(await underHeading("Must do today")).toEqual({ names: ["Spanish"], total: "$5" });
+    expect(await underHeading("Could do today")).toEqual({ names: ["Pay Sam"], total: "$10" });
+    expect(await underHeading("Coming up")).toEqual({ names: ["Swim"], total: "" });
+    expect((await card("Swim")).textContent).toContain("$7");
+  });
+
+  test("a bedtime pact's night says when to be in bed, and counts in Must do's total", async () => {
+    stubApi({
+      today: answers({
+        ...TODAY,
+        sections: [
+          {
+            kind: "must-do",
+            cards: [
+              {
+                kind: "automatic",
+                pactId: "bed",
+                name: "Bed",
+                amountCents: 800,
+                editWindowClosesAt: null,
+                occurrenceDate: "2026-01-05",
+                dueAt: "2026-01-06T05:30:00Z",
+                inBedBy: "00:30",
+              },
+            ],
+            totalCents: 800,
+          },
+        ],
+      }),
+    });
+    renderToday();
+    expect(await underHeading("Must do today")).toEqual({ names: ["Bed"], total: "$8" });
+    expect((await card("Bed")).textContent).toContain("In bed by 12:30am");
   });
 
   test("a week with no spare days says which days it needs, and how short it falls at best", async () => {
@@ -735,8 +750,7 @@ describe("Today's headings", () => {
       evidenceKind: "camera",
       pactId,
       name,
-      penaltyCents: 500,
-      penaltyIfMissedCents: 1000,
+      amountCents: 1000,
       editWindowClosesAt: null,
       occurrenceDate: "2026-01-05",
       dueAt: "2026-01-12T05:00:00Z",
@@ -748,8 +762,9 @@ describe("Today's headings", () => {
         ...TODAY,
         sections: [
           {
-            kind: "to-do",
+            kind: "must-do",
             cards: [week("gym", "Gym", 2, 0), week("run", "Run", 3, 0), week("swim", "Swim", 1, -1)],
+            totalCents: 3000,
           },
         ],
       }),
@@ -768,48 +783,18 @@ describe("Today's headings", () => {
       evidenceKind: "camera",
       pactId: "visa",
       name: "Visa",
-      penaltyCents: 5000,
-      penaltyIfMissedCents: 5000,
+      amountCents: 5000,
       editWindowClosesAt: null,
       // One-time with Submit anytime: open now, due on its deadline.
       occurrenceDate: "2026-01-20",
       dueAt: "2026-01-21T05:00:00Z",
       dueBy: null,
     };
-    stubApi({ today: answers({ ...TODAY, sections: [{ kind: "could-do", cards: [visa] }] }) });
+    stubApi({ today: answers({ ...TODAY, sections: [{ kind: "could-do", cards: [visa], totalCents: 5000 }] }) });
     renderToday();
     expect(await underHeading("Could do today")).toEqual({ names: ["Visa"], total: "$50" });
     expect((await card("Visa")).textContent).toContain("By Tue Jan 20 midnight");
     expect(screen.queryByRole("region", { name: "Must do today" })).toBeNull();
-  });
-
-  test("tonight's bedtime is a must today, even while last night's No sleep data row needs action", async () => {
-    stubApi({
-      today: answers({
-        ...TODAY,
-        sections: [
-          {
-            kind: "no-sleep-data",
-            cards: [
-              {
-                pactId: "bed",
-                name: "Bedtime",
-                penaltyCents: 1000,
-                evidenceKind: "oura",
-                connectionProblem: null,
-                occurrenceDate: "2026-01-04",
-                closesAt: "2026-01-05T23:00:00Z",
-                tonight: { occurrenceDate: "2026-01-05", dueAt: "2026-01-06T05:30:00Z", inBedBy: "00:30" },
-              },
-            ],
-          },
-        ],
-      }),
-      checkOura: answers({ ok: true }),
-    });
-    renderToday();
-    expect(await underHeading("Needs action")).toEqual({ names: ["Bedtime"], total: "" });
-    expect(await underHeading("Must do today")).toEqual({ names: ["Bedtime"], total: "$10" });
   });
 });
 
@@ -820,8 +805,7 @@ describe("a Once a month or Every 2 weeks pact on Today", () => {
     evidenceKind: "camera",
     pactId: "call",
     name: "Call Grandma",
-    penaltyCents: 2000,
-    penaltyIfMissedCents: 2000,
+    amountCents: 2000,
     editWindowClosesAt: null,
     occurrenceDate: "2026-01-01",
     dueAt: "2026-02-01T05:00:00Z",
@@ -832,7 +816,7 @@ describe("a Once a month or Every 2 weeks pact on Today", () => {
   const today = (...sections: TodayResponse["sections"]): TodayResponse => ({ ...TODAY, sections });
 
   test("before its last 7 days, it's under Could do today with its spare days, with Take photo", async () => {
-    stubApi({ today: answers(today({ kind: "could-do", cards: [periodCard()] })) });
+    stubApi({ today: answers(today({ kind: "could-do", cards: [periodCard()], totalCents: 2000 })) });
     renderToday();
     const section = await screen.findByRole("region", { name: "Could do today" });
     const later = within(section).getByRole("heading", { name: "Call Grandma" }).closest("article")!;
@@ -843,7 +827,7 @@ describe("a Once a month or Every 2 weeks pact on Today", () => {
 
   test("a Camera pact's photo comes from the camera only; a Photo pact's also from the library or a file", async () => {
     const read = periodCard({ pactId: "read", name: "Read", evidenceKind: "photo" });
-    stubApi({ today: answers(today({ kind: "could-do", cards: [periodCard(), read] })) });
+    stubApi({ today: answers(today({ kind: "could-do", cards: [periodCard(), read], totalCents: 4000 })) });
     renderToday();
     const camera = (await screen.findByRole("heading", { name: "Call Grandma" })).closest("article")!;
     const photo = screen.getByRole("heading", { name: "Read" }).closest("article")!;
@@ -861,6 +845,7 @@ describe("a Once a month or Every 2 weeks pact on Today", () => {
         today({
           kind: "could-do",
           cards: [periodCard({ tripAhead, period: { ...periodCard().period!, daysLeft: 23, spareDays: 22 } })],
+          totalCents: 2000,
         }),
       ),
     });
@@ -872,7 +857,7 @@ describe("a Once a month or Every 2 weeks pact on Today", () => {
   test("a small card still in its edit window shows how long is left to edit", async () => {
     vi.setSystemTime(new Date("2026-01-06T15:00:00Z"));
     const card = periodCard({ editWindowClosesAt: "2026-01-06T15:10:00Z" });
-    stubApi({ today: answers(today({ kind: "could-do", cards: [card] })) });
+    stubApi({ today: answers(today({ kind: "could-do", cards: [card], totalCents: 2000 })) });
     renderToday();
     const later = (await screen.findByRole("heading", { name: "Call Grandma" })).closest("article")!;
     expect(later.className).toContain("fresh");
@@ -910,8 +895,9 @@ describe("a Once a month or Every 2 weeks pact on Today", () => {
     stubApi({
       today: answers({
         ...today({
-          kind: "to-do",
+          kind: "must-do",
           cards: [periodCard({ period: { ...periodCard().period!, daysLeft: 1, spareDays: 0 } })],
+          totalCents: 2000,
         }),
         date: "2026-01-31",
       }),
@@ -928,8 +914,9 @@ describe("a Once a month or Every 2 weeks pact on Today", () => {
     stubApi({
       today: answers({
         ...today({
-          kind: "to-do",
+          kind: "must-do",
           cards: [periodCard({ tripAhead, period: { ...periodCard().period!, daysLeft: 1, spareDays: 0 } })],
+          totalCents: 2000,
         }),
         date: "2026-01-27",
       }),
@@ -942,25 +929,19 @@ describe("a Once a month or Every 2 weeks pact on Today", () => {
 });
 
 describe("an Apple Health night with no data", () => {
+  const waiting: Json<TodayNoSleepDataCard> = {
+    kind: "no-sleep-data",
+    pactId: "bed",
+    name: "Bed by 12:30am",
+    amountCents: 1000,
+    evidenceKind: "apple_health",
+    connectionProblem: null,
+    occurrenceDate: "2026-01-04",
+    closesAt: "2026-01-05T23:00:00Z",
+  };
   const APPLE_HEALTH_WAITING: TodayResponse = {
     ...TODAY,
-    sections: [
-      {
-        kind: "no-sleep-data",
-        cards: [
-          {
-            pactId: "bed",
-            name: "Bed by 12:30am",
-            penaltyCents: 1000,
-            evidenceKind: "apple_health",
-            connectionProblem: null,
-            occurrenceDate: "2026-01-04",
-            closesAt: "2026-01-05T23:00:00Z",
-            tonight: null,
-          },
-        ],
-      },
-    ],
+    sections: [{ kind: "needs-action", cards: [waiting] }],
   };
 
   test("says No Apple Health data, with Sync now to run Pact Health, and doesn't check Oura", async () => {
@@ -995,14 +976,11 @@ describe("an Apple Health night with no data", () => {
   });
 
   test("without an upload key, says to set up Apple Health instead of Sync now", async () => {
-    const [section] = APPLE_HEALTH_WAITING.sections as [
-      Extract<TodayResponse["sections"][number], { kind: "no-sleep-data" }>,
-    ];
     stubApi({
       today: answers<TodayResponse>({
         ...APPLE_HEALTH_WAITING,
         alerts: [{ kind: "connection", service: "apple_health", status: "not-connected" }],
-        sections: [{ ...section, cards: [{ ...section.cards[0]!, connectionProblem: "not-connected" }] }],
+        sections: [{ kind: "needs-action", cards: [{ ...waiting, connectionProblem: "not-connected" }] }],
       }),
       checkAnki: answers({ ok: true }),
     });

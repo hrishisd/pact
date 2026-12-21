@@ -12,7 +12,7 @@ import { bedtimePact, ownerWithOura } from "./testing/bedtime-pact.ts";
 import { cameraPact, MON_WED_FRI, ownerWithReviewers, photo, submit } from "./testing/camera-pact.ts";
 import type { AccountHandle, Scenario } from "./testing/scenario.ts";
 import { scenario } from "./testing/scenario.ts";
-import { cards, changed, ok, owed, pactOf } from "./testing/queries.ts";
+import { cards, cardsUnder, changed, ok, owed, pactOf } from "./testing/queries.ts";
 
 const DAY_MS = 24 * 3600_000;
 
@@ -278,8 +278,8 @@ describe("judging", () => {
     await s.advanceTo("Fri 10:00");
 
     expect(owner.today().sections).toContainEqual({
-      kind: "missed",
-      cards: [expect.objectContaining({ pactId: dentist, occurrenceDate: s.date("Thu") })],
+      kind: "needs-action",
+      cards: [expect.objectContaining({ kind: "missed", pactId: dentist, occurrenceDate: s.date("Thu") })],
     });
     expect(owner.today().yesterday).toEqual([]);
     const filed = ok(
@@ -305,7 +305,7 @@ describe("judging", () => {
     const filed = ok(
       await owner.fileExcuse(taxes, { from: s.date("Tue"), to: s.date("Tue"), reason: "The forms never came" }, []),
     );
-    expect(cards(owner, "to-do")).toEqual([]);
+    expect(cardsUnder(owner, "must-do")).toEqual([]);
     await reviewer.decide(filed.excuseId, { kind: "approve" });
     await s.advanceTo("Fri 00:00");
 
@@ -332,9 +332,10 @@ describe("Today", () => {
         kind: "coming-up",
         cards: [
           {
+            kind: "coming-up",
             pactId: dentist,
             name: "Dentist",
-            penaltyCents: 500,
+            amountCents: 500,
             editWindowClosesAt: null,
             opensOn: s.date("Thu"),
             startDate: null,
@@ -345,21 +346,21 @@ describe("Today", () => {
     await s.advanceTo("Thu 10:00");
     expect(owner.today().sections).toEqual([
       {
-        kind: "to-do",
+        kind: "must-do",
         cards: [
           {
             kind: "evidence",
             evidenceKind: "camera",
             pactId: dentist,
             name: "Dentist",
-            penaltyCents: 500,
-            penaltyIfMissedCents: 500,
+            amountCents: 500,
             editWindowClosesAt: null,
             occurrenceDate: s.date("Thu"),
             dueAt: s.at("Fri 00:00"),
             dueBy: null,
           },
         ],
+        totalCents: 500,
       },
     ]);
   });
@@ -371,13 +372,13 @@ describe("Today", () => {
     // Named to come after Taxes, so only the sort by due time puts it first.
     const walk = await createPact("Walk", MON_WED_FRI);
 
-    expect(cards(owner, "to-do").map((card) => ("pactId" in card ? card.pactId : null))).toEqual([walk]);
-    expect(cards(owner, "could-do")).toEqual([
+    expect(cardsUnder(owner, "must-do").map((card) => ("pactId" in card ? card.pactId : null))).toEqual([walk]);
+    expect(cardsUnder(owner, "could-do")).toEqual([
       expect.objectContaining({ pactId: taxes, occurrenceDate: s.date("Thu"), dueAt: s.at("Fri 00:00") }),
     ]);
     s.setClockTo("Thu 10:00");
-    expect(cards(owner, "to-do")).toEqual([expect.objectContaining({ pactId: taxes })]);
-    expect(cards(owner, "could-do")).toEqual([]);
+    expect(cardsUnder(owner, "must-do")).toEqual([expect.objectContaining({ pactId: taxes })]);
+    expect(cardsUnder(owner, "could-do")).toEqual([]);
   });
 });
 

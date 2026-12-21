@@ -252,7 +252,7 @@ function UploadKey({
   );
 }
 
-/** The Pact Health Shortcut's steps, as the spec has them (`.scratch/apple-health-evidence/spec.md`, Shortcut). */
+/** The Pact Health Shortcut's steps. They build what `readUpload` (src/server/apple-health.ts) takes. */
 function ShortcutSteps() {
   return (
     <>

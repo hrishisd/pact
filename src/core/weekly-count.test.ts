@@ -12,7 +12,7 @@ import { bedtimePact, ownerWithOura } from "./testing/bedtime-pact.ts";
 import { cameraPact, MON_WED_FRI, ownerWithReviewers, photo, submit } from "./testing/camera-pact.ts";
 import type { AccountHandle, Scenario } from "./testing/scenario.ts";
 import { scenario } from "./testing/scenario.ts";
-import { cards, changed, ledgerHistory, ok, owed, pactOf, penalties } from "./testing/queries.ts";
+import { cards, cardsUnder, changed, ledgerHistory, ok, owed, pactOf, penalties } from "./testing/queries.ts";
 
 // The pact is made in the reference week; its first week is the next one,
 // "Mon+1".
@@ -43,7 +43,7 @@ function reminderDays(s: Scenario, owner: AccountHandle) {
   return s.notifier.sentTo(owner, "reminder").map((n) => n.payload.occurrenceDate);
 }
 
-describe("the spec's examples", () => {
+describe("a week's outcome, penalty and target", () => {
   test("a 3× week with three photos submitted and one rejected adds one penalty; a week with no photos adds three", async () => {
     const s = scenario();
     // Made on a Tuesday, the pact starts the Monday after, as this test expects.
@@ -169,9 +169,10 @@ describe("the first occurrence", () => {
         kind: "coming-up",
         cards: [
           {
+            kind: "coming-up",
             pactId: piano,
             name: "Piano",
-            penaltyCents: 500,
+            amountCents: 500,
             editWindowClosesAt: null,
             opensOn: s.date("Mon+1"),
             startDate: null,
@@ -494,7 +495,7 @@ describe("evidence", () => {
 
     s.setClockTo("Tue+1 21:00");
     expect(await owner.submitEvidence(piano, [photo()])).toEqual({ ok: false, reason: "not-open" });
-    expect(cards(owner, "to-do")).toEqual([]);
+    expect(cardsUnder(owner, "must-do")).toEqual([]);
     await s.advanceTo("Sun+1 20:00");
     await sessionAt(s, "Sun+1 20:59", owner, reviewer, piano);
     await s.advanceTo("Sun+1 21:00");
@@ -660,9 +661,9 @@ describe("a rejected photo", () => {
         period: { kind: "weekly-count", lastDay: s.date("Sun+1") },
       },
     ]);
-    expect(today.sections.find((section) => section.kind === "missed")).toBeUndefined();
+    expect(cards(owner, "missed")).toEqual([]);
     // Tuesday is done: the week is made up on another day.
-    expect(cards(owner, "to-do")).toEqual([]);
+    expect(cardsUnder(owner, "must-do")).toEqual([]);
     expect(await owner.submitEvidence(piano, [photo(2)])).toEqual({ ok: false, reason: "already-judged" });
 
     expect(await owner.acceptMiss(piano, s.date("Tue+1"))).toEqual({ ok: true });
@@ -689,20 +690,18 @@ describe("a rejected photo", () => {
 
     const today = owner.today();
     expect(today.alerts).toEqual([]);
-    expect(today.sections.find((section) => section.kind === "missed")).toEqual({
-      kind: "missed",
-      cards: [
-        {
-          pactId: piano,
-          name: "Piano",
-          penaltyCents: 500,
-          occurrenceDate: s.date("Mon+1"),
-          missedAt: s.at("Mon+2 00:00"),
-          excusableUntil: new Date(s.at("Mon+2 00:00").getTime() + 2 * DAY_MS),
-          detail: { kind: "period", progress: { scheduleKind: "weekly-count", sessions: 0, waiting: 0, target: 1 } },
-        },
-      ],
-    });
+    expect(cardsUnder(owner, "needs-action")).toEqual([
+      {
+        kind: "missed",
+        pactId: piano,
+        name: "Piano",
+        amountCents: 500,
+        occurrenceDate: s.date("Mon+1"),
+        missedAt: s.at("Mon+2 00:00"),
+        excusableUntil: new Date(s.at("Mon+2 00:00").getTime() + 2 * DAY_MS),
+        detail: { kind: "period", progress: { scheduleKind: "weekly-count", sessions: 0, waiting: 0, target: 1 } },
+      },
+    ]);
   });
 
   test("the reviewer's reject form is told that it doesn't cost anything yet", async () => {
@@ -756,7 +755,7 @@ describe("excuses", () => {
     const filed = ok(
       await owner.fileExcuse(piano, { from: s.date("Thu+1"), to: s.date("Thu+1"), reason: "Recital" }, []),
     );
-    expect(cards(owner, "to-do")).toEqual([]);
+    expect(cardsUnder(owner, "must-do")).toEqual([]);
     await reviewer.decide(filed.excuseId, { kind: "approve" });
     await s.advanceTo("Mon+2 00:00");
 
@@ -827,16 +826,17 @@ describe("Today", () => {
     await submit(owner, piano);
 
     s.setClockTo("Wed+1 08:00");
-    expect(cards(owner, "to-do")).toEqual([expect.objectContaining({ pactId: gym, dueAt: s.at("Thu+1 00:00") })]);
-    expect(cards(owner, "could-do")).toEqual([
+    expect(cardsUnder(owner, "must-do")).toEqual([
+      expect.objectContaining({ pactId: gym, dueAt: s.at("Thu+1 00:00") }),
+    ]);
+    expect(cardsUnder(owner, "could-do")).toEqual([
       {
         kind: "evidence",
         evidenceKind: "camera",
         pactId: piano,
         name: "Piano",
-        penaltyCents: 500,
         // Two days short of 3: the waiting day isn't approved yet.
-        penaltyIfMissedCents: 1000,
+        amountCents: 1000,
         editWindowClosesAt: null,
         occurrenceDate: s.date("Mon+1"),
         dueAt: s.at("Mon+2 00:00"),
@@ -853,8 +853,8 @@ describe("Today", () => {
     const piano = await createPact("Piano", weekly(3));
     /** The sections Piano is in, with its days left and spare days. */
     const pianoOnToday = () =>
-      (["to-do", "could-do"] as const).flatMap((kind) =>
-        cards(owner, kind).flatMap((card) =>
+      (["must-do", "could-do"] as const).flatMap((kind) =>
+        cardsUnder(owner, kind).flatMap((card) =>
           card.kind === "evidence" && card.pactId === piano
             ? [[kind, card.period?.daysLeft, card.period?.spareDays] as const]
             : [],
@@ -864,12 +864,12 @@ describe("Today", () => {
     s.setClockTo("Thu+1 10:00");
     expect(pianoOnToday()).toEqual([["could-do", 4, 1]]);
     s.setClockTo("Fri+1 10:00");
-    expect(pianoOnToday()).toEqual([["to-do", 3, 0]]);
+    expect(pianoOnToday()).toEqual([["must-do", 3, 0]]);
     await submit(owner, piano);
     s.setClockTo("Sat+1 10:00");
-    expect(pianoOnToday()).toEqual([["to-do", 2, 0]]);
+    expect(pianoOnToday()).toEqual([["must-do", 2, 0]]);
     s.setClockTo("Sun+1 23:00");
-    expect(pianoOnToday()).toEqual([["to-do", 1, -1]]);
+    expect(pianoOnToday()).toEqual([["must-do", 1, -1]]);
   });
 
   test("leaves Today for a day with evidence, and once the target is met or waiting for approval", async () => {
@@ -879,16 +879,16 @@ describe("Today", () => {
 
     s.setClockTo("Mon+1 10:00");
     const monday = await submit(owner, piano);
-    expect(cards(owner, "could-do")).toEqual([]);
+    expect(cardsUnder(owner, "could-do")).toEqual([]);
     s.setClockTo("Tue+1 10:00");
-    expect(cards(owner, "could-do").map((card) => card.kind === "evidence" && card.period)).toEqual([
+    expect(cardsUnder(owner, "could-do").map((card) => card.kind === "evidence" && card.period)).toEqual([
       { scheduleKind: "weekly-count", sessions: 0, waiting: 1, target: 2, daysLeft: 6, spareDays: 5 },
     ]);
     await submit(owner, piano);
     await reviewer.decide(monday, { kind: "approve" });
     s.setClockTo("Wed+1 10:00");
-    expect(cards(owner, "could-do")).toEqual([]);
-    expect(cards(owner, "to-do")).toEqual([]);
+    expect(cardsUnder(owner, "could-do")).toEqual([]);
+    expect(cardsUnder(owner, "must-do")).toEqual([]);
   });
 
   test("Yesterday leaves Weekly count pacts out", async () => {

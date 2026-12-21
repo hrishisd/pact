@@ -32,6 +32,7 @@ import {
 import { localDateOf, zoneOffsetAt } from "../calendar.ts";
 import type { OuraSleepPeriod, Photo } from "../ports.ts";
 import { Checks, Violation } from "./fuzz-invariants.ts";
+import { allCards } from "./queries.ts";
 import { scenario, type AccountHandle, type Scenario } from "./scenario.ts";
 
 /** A deterministic source of whole numbers from 0 to 2^32 - 1 (mulberry32). */
@@ -508,10 +509,9 @@ export class World {
         return;
       }
       case "submit": {
-        const toDo = who
-          .today()
-          .sections.flatMap((section) => (section.kind === "to-do" || section.kind === "could-do" ? section.cards : []))
-          .flatMap((card) => ("pactId" in card ? [card.pactId] : []));
+        const toDo = allCards(who.today()).flatMap((card) =>
+          card.kind === "evidence" || card.kind === "anki" ? [card.pactId] : [],
+        );
         // Mostly a pact Today says to do; sometimes any pact, or an Ended recurring one, which are mostly refused.
         const all = who.pacts().map((p) => p.id);
         const ended = who
@@ -579,7 +579,7 @@ export class World {
       case "accept-miss": {
         const today = who.today();
         const misses = [
-          ...today.sections.flatMap((section) => (section.kind === "missed" ? section.cards : [])),
+          ...allCards(today).flatMap((card) => (card.kind === "missed" ? [card] : [])),
           ...today.alerts.flatMap((alert) => (alert.kind === "evidence-rejected" ? [alert] : [])),
         ];
         const miss = pick(misses, a);

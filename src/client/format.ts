@@ -116,7 +116,7 @@ export function dateUnlessToday(date: LocalDate, now: number, timeZone: string):
   return date === dateIn(now, timeZone) ? null : formatDate(date);
 }
 
-/** Time left to file an excuse, in whole hours as the spec writes it: "31h", or "45m" under an hour. Never negative. */
+/** Time left to file an excuse, in whole hours: "31h", or "45m" under an hour. Never negative. */
 export function hoursLeft(ms: number): string {
   const minutes = Math.floor(Math.max(0, ms) / 60_000);
   return minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h`;

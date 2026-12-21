@@ -90,7 +90,7 @@ export function noteOuraClock(ctx: CoreContext, sleep: Map<AccountId, OuraSleepP
  * Keeps the clock of the sleep that started at `before` for the account's
  * nights that have opened by `at`, when the one that started at `latest`
  * gives nights another clock in `timezone` or in a timezone the owner moved
- * from: as a timezone change does (design review tickets 39 and 45), so a
+ * from: as a timezone change does, so a
  * night open or judged keeps its close. The nights kept are those dated up to the latest whose window
  * (from 18:00) has started on either clock, or up to the last day open in
  * a timezone the owner moved from. A second change before the next night

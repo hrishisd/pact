@@ -1,4 +1,4 @@
-// Stale-item reminders (R2): no review item decides itself, so the people who
+// Stale-item reminders: no review item decides itself, so the people who
 // can move one are pushed once a day while it waits. A reviewer while an item
 // in their Review Queue has waited more than 24 hours; an owner while a
 // reviewer's question to them has gone unanswered that long. Both at 09:00 in

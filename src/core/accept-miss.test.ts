@@ -18,7 +18,10 @@ describe("accepting a miss", () => {
     expect(await owner.acceptMiss(gym, s.date("Mon"))).toEqual({ ok: true });
 
     expect(owner.today().sections).toEqual([
-      { kind: "missed", cards: [expect.objectContaining({ pactId: run, occurrenceDate: s.date("Mon") })] },
+      {
+        kind: "needs-action",
+        cards: [expect.objectContaining({ kind: "missed", pactId: run, occurrenceDate: s.date("Mon") })],
+      },
     ]);
     expect(owner.ledgers()).toEqual([expect.objectContaining({ owedCents: 1000 })]);
   });
@@ -37,7 +40,9 @@ describe("accepting a miss is refused", () => {
     expect(await owner.acceptMiss("no-such-pact", s.date("Mon"))).toEqual(notFound);
 
     expect(owner.today()).toEqual(today);
-    expect(today.sections).toEqual([{ kind: "missed", cards: [expect.objectContaining({ pactId: gym })] }]);
+    expect(today.sections).toEqual([
+      { kind: "needs-action", cards: [expect.objectContaining({ kind: "missed", pactId: gym })] },
+    ]);
   });
 
   test("with nothing to accept: an occurrence not judged yet, Satisfied, or off the schedule", async () => {

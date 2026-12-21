@@ -39,7 +39,11 @@ Read before writing code and at review time. `npm run lint` enforces the mechani
 
 ## Settled decisions (don't re-flag)
 
-- Google Fonts load from Google, matching the prototype.
+- Google Fonts load from Google.
+- `AccountView` stays one interface (`src/core/core.ts`). It is a thin facade that the routes map onto one to one.
+- No event sourcing or event bus: `settle` and the shared `decide` are enough. An occurrence's outcome and penalty are stored when it is judged rather than worked out on read: a bill points at penalty rows, which must not change under it.
+- Each kind of review item has its own table, with one registry of handlers over them (`src/core/request-kinds.ts`). One table for all five was rejected: they share a lifecycle, not their effects.
+- `remindStale` works out everyone's waiting items on every tick. It measured about 4 ms of a 19 to 20 ms tick, which isn't worth stored state that could go wrong.
 - `ctx.one` and `ctx.all` keep one prepared statement per SQL text (`src/core/context.ts`), because profiling put re-preparing at about 37% of an idle tick (683 prepares a tick) and the cache cut `vacations.test.ts` from about 20 s to 11 s; elsewhere `db.prepare` per call is fine at this scale, and other statements are cached only when profiling says so.
 - `zonedWallTimeToInstant` keeps each answer by zone and wall time (`src/core/calendar.ts`), emptied at 10,000 entries, because each answer costs two `formatToParts` and the core asks for the same few again and again: fuzz seed 1000 at 300 steps makes about 189,000 calls for 565 different ones (99.7% answered from the cache). The cache cut `FUZZ_MODE=one FUZZ_SEEDS=1000-1004 FUZZ_STEPS=300` from about 39 s to 34 s, and both modes from 134 s to 113 s.
 - Commands don't wait for outbox delivery, so a slow push service never delays a tap; the scheduler's tick does wait. Scenarios wait through their account handles (`deliveriesSettled`).

@@ -154,7 +154,7 @@ function remindersBetween(
 
 /**
  * Whether the day `day` still needs a nudge: its occurrence's `remind`, the
- * same rule Today's To do card follows (R7), and on a period schedule a day
+ * same rule Today's To do card follows, and on a period schedule a day
  * with nothing submitted yet in the period's reminder window (`reminderWindow`).
  */
 function worthReminding(

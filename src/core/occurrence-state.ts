@@ -104,7 +104,7 @@ export type OccurrenceView = OccurrenceStatus & {
   toDo: boolean;
   /**
    * Its reminders still fire (at their times, before its due time): the same
-   * cover rule as `toDo` (R7), so a waiting excuse stops both and a waiting
+   * cover rule as `toDo`, so a waiting excuse stops both and a waiting
    * vacation keeps both. A bedtime night already judged gets none.
    */
   remind: boolean;
@@ -142,7 +142,7 @@ export function occurrenceView(ctx: CoreContext, pactId: string, occurrence: Occ
   const { evidence_kind: evidenceKind } = ctx.db.prepare(`SELECT evidence_kind FROM pact WHERE id = ?`).get(pactId) as {
     evidence_kind: EvidenceKind;
   };
-  // R7: one rule for Today and reminders. Judged, or under a cover that takes it off the owner, it's not theirs to do.
+  // One rule for Today and reminders. Judged, or under a cover that takes it off the owner, it's not theirs to do.
   const owed = outcome === null && keepsToDo(found) && evidenceStillNeeded(ctx, pactId, date, evidenceKind, evidence);
   // A bedtime night stays on Today, under no sleep data, until it closes.
   const inWindow = now >= occurrence.opensAt.getTime() && now < occurrence.closesAt.getTime();

@@ -1,4 +1,4 @@
-// Moot review items (R8): when deciding an item either way can no longer
+// Moot review items: when deciding an item either way can no longer
 // change any outcome, penalty or terms, the system withdraws it, records
 // why, and tells nobody. Each kind's handler says whether one of its items is
 // moot (`RequestKindHandler.moot`); evidence, excuses and vacations ask

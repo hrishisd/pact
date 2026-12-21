@@ -1,10 +1,10 @@
 // Vacations: the owner asks once, ahead of time, for a date range off from
-// the pacts they pick, and sends it to the reviewers they pick. Ticket 01:
+// the pacts they pick, and sends it to the reviewers they pick. First,
 // what a vacation would cover, filing it, the owner's waiting vacations, and
-// withdrawing one. Ticket 02: the picked reviewers' review item, questions,
-// the decision, and Excused days once it's approved. Ticket 03: a vacation
+// withdrawing one. Then the picked reviewers' review item, questions,
+// the decision, and Excused days once it's approved. Then a vacation
 // still waiting when its first day comes, rejection and its alert, and held
-// penalties. Ticket 04: Today's banner and covered occurrences left off
+// penalties. Last, Today's banner and covered occurrences left off
 // Today, vacation days on the heat map, and Profile on now and after.
 
 import { describe, expect, onTestFinished, test } from "vitest";
@@ -16,6 +16,7 @@ import { bedtimePact, sleep } from "./testing/bedtime-pact.ts";
 import { fifteenOwed, MON_WED_FRI, ownerWithReviewers, photo } from "./testing/camera-pact.ts";
 import {
   cards,
+  cardsUnder,
   dayOn,
   changed,
   ledgerHistory,
@@ -519,7 +520,7 @@ describe("withdrawing a vacation", () => {
   });
 });
 
-// Ticket 02: the picked reviewers review it, and once approved its
+// The picked reviewers review it, and once approved its
 // occurrences are judged Excused at their due times.
 
 /** How a One-time pact's one occurrence stands. */
@@ -535,7 +536,7 @@ async function tickHourly(s: Scenario, from: string, to: string) {
   for (let t = s.at(from).getTime(); t <= end; t += 3600_000) await s.advanceTo(new Date(t).toISOString());
 }
 
-describe("the spec's example", () => {
+describe("a vacation over one week of a Fixed days pact", () => {
   test("filed Wed for Mon+1 to Sun+1 and approved Thu: Mon+1, Wed+1 and Fri+1 are Excused at their due times, with no reminders and no penalties", async () => {
     const s = scenario();
     const { owner, reviewer, createPact } = await ownerWithReviewers(s);
@@ -687,7 +688,7 @@ function vacationPushes(s: Scenario, who: AccountHandle, vacationId: string) {
   return s.notifier.sentTo(who, "review-item").filter((n) => n.payload.itemId === vacationId);
 }
 
-// Rule R5 (design review ticket 19): the picked reviewers who still review a
+// The picked reviewers who still review a
 // covered pact decide; with none left, any current reviewer of one does.
 describe("who decides a vacation when a covered pact's reviewers change", () => {
   test("a picked reviewer removed from every covered pact can no longer see or decide it; the other picked one still can", async () => {
@@ -756,7 +757,6 @@ describe("who decides a vacation when a covered pact's reviewers change", () => 
     expect(await second.decide(vacationId, { kind: "approve" })).toEqual({ ok: true });
   });
 
-  // Design review ticket 30: the card and review item name who decides it now.
   test("the owner's card and the review item name who decides it now, not who it was sent to", async () => {
     const s = scenario();
     const { owner, reviewer, second, createPact } = await ownerWithReviewers(s);
@@ -919,7 +919,7 @@ describe("the owner hears the decision", () => {
   });
 });
 
-// Rule R5 keeps who decides a vacation; on approval every other reviewer of a
+// On approval every other reviewer of a
 // covered pact is told, so no reviewer misses that their pact was excused.
 describe("the other reviewers of covered pacts hear of an approval", () => {
   /** Gym (the reviewer) and Read (the second friend), both Mon/Wed/Fri, and "third", a friend who reviews neither yet. */
@@ -1206,7 +1206,7 @@ describe("the ledger carries on during an approved vacation", () => {
 });
 
 /**
- * Ticket 03. The owner's Gym (Mon/Wed/Fri, $5, a reminder at 18:00, from
+ * The owner's Gym (Mon/Wed/Fri, $5, a reminder at 18:00, from
  * Mon+1) and a vacation for Mon+1 to Sun+1 sent to the reviewer, filed Wed
  * 12:00 and still waiting; the clock is then at `at`. The scheduler ticks
  * hourly from `hourlyFrom`. Gym has nothing due before Mon+1, so a test that
@@ -1234,7 +1234,9 @@ describe("a vacation still waiting when its first day comes", () => {
     expect(owner.today().sections).toEqual([]);
 
     await tickHourly(s, "Tue+1 09:00", "Wed+1 18:00");
-    expect(cards(owner, "to-do")).toEqual([expect.objectContaining({ pactId: gym, occurrenceDate: s.date("Wed+1") })]);
+    expect(cardsUnder(owner, "must-do")).toEqual([
+      expect.objectContaining({ pactId: gym, occurrenceDate: s.date("Wed+1") }),
+    ]);
     expect(s.notifier.sentTo(owner, "reminder").map((n) => n.payload.occurrenceDate)).toEqual([
       s.date("Mon+1"),
       s.date("Wed+1"),
@@ -1351,7 +1353,7 @@ describe("after a rejection", () => {
     ["Sun+1 07:59", "accepted"],
     ["Sun+1 08:00", "refused"],
   ] as const)(
-    "rejected on Fri+1, long after Mon+1's own 48 hours: an excuse for Mon+1 at %s is %s, its 48 hours running from the rejection (R3)",
+    "rejected on Fri+1, long after Mon+1's own 48 hours: an excuse for Mon+1 at %s is %s, its 48 hours running from the rejection",
     async (at, answer) => {
       const s = scenario();
       const { owner, reviewer, gym, vacationId } = await waitingOverGym(s, "Fri+1 08:00", "Mon+1 00:00");
@@ -1379,7 +1381,7 @@ describe("after a rejection", () => {
     expect(owner.today().alerts).toEqual([]);
   });
 
-  test("Mon+1 is back on Today's Missed beside the alert, its 48 hours running from the rejection, and stays once a new vacation clears the alert (R3)", async () => {
+  test("Mon+1 is back on Today's Missed beside the alert, its 48 hours running from the rejection, and stays once a new vacation clears the alert", async () => {
     const s = scenario();
     const { owner, reviewer, gym } = await rejectedAfterMonday(s);
 
@@ -1421,7 +1423,7 @@ describe("after a rejection", () => {
   });
 });
 
-describe("the excuse window a rejected or withdrawn vacation reopens (R3)", () => {
+describe("the excuse window a rejected or withdrawn vacation reopens", () => {
   test("withdrawn on Fri+1, after Mon+1's own 48 hours: Mon+1 and Wed+1 are on Today's Missed and can be excused for 48 hours from the withdrawal", async () => {
     const s = scenario();
     const { owner, gym, vacationId } = await waitingOverGym(s, "Fri+1 08:00");
@@ -1486,7 +1488,7 @@ describe("the excuse window a rejected or withdrawn vacation reopens (R3)", () =
   test("a penalty already on a bill keeps its window: the rejection reopens nothing, and Mon+1 has no Missed card", async () => {
     const s = scenario();
     const { owner, gym } = await rejectedAfterMonday(s);
-    // Bills never take a held penalty, and a release now waits out its window, but bills made before R3 took
+    // Bills never take a held penalty, and a release now waits out its window, but older bills took
     // a penalty 48 hours after its judging even when a rejection came later. Written straight to the database.
     const db = openWithPragmas(s.dbPath);
     onTestFinished(() => {
@@ -1720,7 +1722,9 @@ describe("Today during an approved vacation", () => {
     expect(shown).not.toContain(gym);
     expect(shown).not.toContain(bed);
     expect(
-      [...cards(owner, "to-do"), ...cards(owner, "could-do")].map((card) => ("pactId" in card ? card.pactId : null)),
+      [...cardsUnder(owner, "must-do"), ...cardsUnder(owner, "could-do")].map((card) =>
+        "pactId" in card ? card.pactId : null,
+      ),
     ).toEqual(expect.arrayContaining([piano, read]));
   });
 
@@ -1795,7 +1799,7 @@ describe("Today during an approved vacation", () => {
     await s.advanceTo("Wed+1 12:00");
 
     expect(owner.today()).not.toHaveProperty("vacations");
-    expect(cards(owner, "to-do").map((card) => ("pactId" in card ? card.pactId : null))).toContain(gym);
+    expect(cardsUnder(owner, "must-do").map((card) => ("pactId" in card ? card.pactId : null))).toContain(gym);
     expect(occurrencesOnToday(owner)).toContainEqual({ pactId: bed, date: s.date("Tue+1") });
   });
 });

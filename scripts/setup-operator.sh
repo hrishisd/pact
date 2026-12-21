@@ -186,7 +186,7 @@ finish() {
 # ──────────────────────────────────────────────────────────────────────────
 
 
-# Pact operator setup: everything in ticket 01's "Needs the operator" list, plus ticket 03's photo bucket.
+# Pact operator setup: the accounts, secrets and photo bucket production needs.
 #
 #   scripts/setup-operator.sh        (from the repo root)
 #
@@ -455,7 +455,7 @@ stage "Sign in on the iPhone, and an uptime monitor"
 step "On your iPhone, open https://$DOMAIN in Safari → Share → Add to Home Screen."
 step "Open Pact from the home screen, sign in with $OPERATOR_EMAIL, see Today."
 step "Sign out, sign in with a different Google account: you should land on 'You need an invite'."
-note "Record whether Google sign-in completed inside the home-screen app in the ticket's Comments (ADR 0002 'Still to verify')."
+note "Record whether Google sign-in completed inside the home-screen app in ADR 0002 'Still to verify'."
 pause "Press Enter when done."
 open_url "https://dashboard.uptimerobot.com/monitors"
 step "Any free uptime monitor works; with UptimeRobot: New monitor → HTTP(s)."
@@ -484,7 +484,7 @@ if confirm "Destroy the machine and the '$VOLUME' volume, create a fresh volume,
   run fly logs -a "$FLY_APP" --no-tail | grep -E "litestream restored|OPERATOR_ALERT" || \
     warn "not in the recent logs yet: run 'fly logs -a $FLY_APP' and look for them"
   step "Then sign in on the iPhone again: your account and timezone should still be there."
-  note "Record the result (and the tick time vs. when you started) in the ticket's Comments."
+  note "Record the result (and the tick time vs. when you started) in .scratch/pact-v0/manual-checks.md."
   pause
 else
   SKIPPED+=("Practice restore (ADR 0002): delete the volume, redeploy, check the OPERATOR_ALERT line")

@@ -1,4 +1,4 @@
-// Turning notifications on (story 3) and choosing which ones you get (story 88):
+// Turning notifications on and choosing which ones you get:
 // an alert above Today, the page it opens, and the profile's Notifications
 // section, with the daily summary email in an Email section below it.
 

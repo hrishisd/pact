@@ -260,7 +260,7 @@ export interface ExcuseViewRow {
 export interface ExcuseToDecide {
   id: string;
   kind: "excuse";
-  /** When the system withdrew it, moot (R8); its owner can't. */
+  /** When the system withdrew it, moot; its owner can't. */
   withdrawn_at: string | null;
   withdrawn_reason: MootReason | null;
   pact_id: string;
@@ -320,7 +320,7 @@ function excusePreview(
 function excuseSkipReason(ctx: CoreContext, pactId: string, day: ExcuseDay, now: Date): ExcuseSkipReason | null {
   const reason = skipReason(day.status, now);
   if (reason !== null) return reason;
-  // Its bill was made while the excuse's photos were being stored: the window had closed by then, and it can't be excused.
+  // Billed while the excuse's photos were being stored: its window had closed.
   if (
     ctx.one(`SELECT 1 FROM penalty WHERE pact_id = ? AND occurrence_date = ? AND bill_id IS NOT NULL`, pactId, day.date)
   )

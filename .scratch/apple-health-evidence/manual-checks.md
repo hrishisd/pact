@@ -2,7 +2,7 @@
 
 Things that need the human's iPhone. Steps marked **(human)** need the human's hands.
 
-## After ticket 03
+## On the iPhone
 
 - [ ] **(human)** Profile → Apple Health → Set up. Copy the upload URL.
 - [ ] **(human)** Build the Pact Health Shortcut from the setup screen's steps and run it once. The setup screen shows the upload ("Last upload … sleep samples").

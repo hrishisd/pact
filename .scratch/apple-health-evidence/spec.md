@@ -35,7 +35,7 @@ The Oura Ring evidence kind stays. A later version may move Oura pacts onto Appl
 
 ### Shared bedtime logic
 
-Oura Ring and Apple Health pacts are both **bedtime pacts**: the same terms (in-bed-by time, Fixed days, no description, no due-by), the same night (opens at the start of its date, closes at 18:00 the next day), the same verdict, reminders, 15:00 no-data push and Today cards. Ticket 01 first moves this logic off Oura-only names and types onto a bedtime concept fed by a source, with no change in behaviour. The two kinds differ only in:
+Oura Ring and Apple Health pacts are both **bedtime pacts**: the same terms (in-bed-by time, Fixed days, no description, no due-by), the same night (opens at the start of its date, closes at 18:00 the next day), the same verdict, reminders, 15:00 no-data push and Today cards. This logic is a bedtime concept fed by a source, not named after Oura. The two kinds differ only in:
 
 - **Where sleep comes from.** Oura: Pact polls Oura's API. Apple Health: the Shortcut posts samples to Pact.
 - **The clock a night is read on.** Oura: Oura's reported UTC offset, with the existing earlier-clock rules. Apple Health: the account's timezone, with the existing timezone-change rules, as Camera and Anki days are. A Shortcut's dates carry the phone's current offset, not the offset where the sleep happened, so they are no good as a clock; the instants are still exact.
@@ -101,7 +101,7 @@ Automations (Shortcuts → Automation → New, each set to **Run Immediately**):
 
 ### Mindful minutes, next
 
-Not built in this version; recorded so this version's choices fit it. The human decided the close time (18:00 the next day) and Fixed days only, and deferred the rest (ticket 04).
+Not built in this version; recorded so this version's choices fit it. The human decided the close time (18:00 the next day) and Fixed days only, and deferred the rest (`issues/04-mindful-minutes-pact.md`).
 
 - An Apple Health pact with measure **mindful minutes** and a daily target ("10 mindful minutes"), on Fixed days with an optional due-by time, like a Camera day on the account's timezone.
 - A day's minutes are the mindful sessions that start that day, before its due time, overlaps merged. The day is Satisfied as soon as an upload shows the target met.

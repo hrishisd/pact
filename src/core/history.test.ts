@@ -250,8 +250,8 @@ describe("Yesterday on Today", () => {
     await s.advanceTo("Tue 10:00");
 
     expect(owner.today().sections).toContainEqual({
-      kind: "missed",
-      cards: [expect.objectContaining({ pactId: read, occurrenceDate: s.date("Mon") })],
+      kind: "needs-action",
+      cards: [expect.objectContaining({ kind: "missed", pactId: read, occurrenceDate: s.date("Mon") })],
     });
     expect(owner.today().yesterday).toEqual([]);
   });
@@ -263,8 +263,8 @@ describe("Yesterday on Today", () => {
     await s.advanceTo("Tue 09:00");
 
     expect(owner.today().sections).toContainEqual({
-      kind: "no-sleep-data",
-      cards: [expect.objectContaining({ pactId: bed, occurrenceDate: s.date("Mon") })],
+      kind: "needs-action",
+      cards: [expect.objectContaining({ kind: "no-sleep-data", pactId: bed, occurrenceDate: s.date("Mon") })],
     });
     expect(owner.today().yesterday).toEqual([]);
   });

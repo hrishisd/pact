@@ -189,7 +189,6 @@ export function effectText(change: Change): string {
     case "stricter":
       return "Stricter";
     case "at-once":
-      if (change.term !== "reviewers") return "Applies now";
       return "Applies now";
     case "needs-approval": {
       const needs = `Needs approval: ${APPROVAL_REASONS[change.reason]}`;

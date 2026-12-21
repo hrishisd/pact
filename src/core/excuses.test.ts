@@ -21,7 +21,7 @@ async function fileExcuse(owner: AccountHandle, pactId: string, excuse: NewExcus
   return ok(await owner.fileExcuse(pactId, excuse, photos)).excuseId;
 }
 
-/** The spec's example: a Mon/Wed/Fri $5 Gym pact, and Monday Missed at Tue 00:00. */
+/** A Mon/Wed/Fri $5 Gym pact, and Monday Missed at Tue 00:00. */
 async function gymMissedMonday() {
   const s = scenario();
   const setup = await ownerWithReviewers(s);
@@ -30,7 +30,7 @@ async function gymMissedMonday() {
   return { s, ...setup, gym };
 }
 
-describe("the spec's example", () => {
+describe("a Missed day, excused", () => {
   test("Monday Missed, $5 owed → excuse within 48h → held, owed $0 → approved → Excused, owed $0, no penalty in the history", async () => {
     const { s, owner, reviewer, gym } = await gymMissedMonday();
     expect(owed(owner)).toBe(500);
@@ -470,9 +470,14 @@ describe("Take the L", () => {
     const { s, owner, gym } = await gymMissedMonday();
     expect(owner.today().sections).toEqual([
       {
-        kind: "missed",
+        kind: "needs-action",
         cards: [
-          expect.objectContaining({ pactId: gym, occurrenceDate: s.date("Mon"), excusableUntil: s.at("Thu 00:00") }),
+          expect.objectContaining({
+            kind: "missed",
+            pactId: gym,
+            occurrenceDate: s.date("Mon"),
+            excusableUntil: s.at("Thu 00:00"),
+          }),
         ],
       },
     ]);

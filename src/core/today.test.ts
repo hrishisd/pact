@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
-import type { NewPact } from "../shared/types.ts";
+import type { NewPact, Schedule, Weekday } from "../shared/types.ts";
 import { ankiPact, ownerWithAnki } from "./testing/anki-pact.ts";
-import { bedtimePact } from "./testing/bedtime-pact.ts";
+import { bedtimePact, ownerWithOura, sleep } from "./testing/bedtime-pact.ts";
 import { cameraPact, EVERY_DAY, MON_WED_FRI, ownerWithReviewers, photo } from "./testing/camera-pact.ts";
 import { scenario } from "./testing/scenario.ts";
 import { ok } from "./testing/queries.ts";
@@ -63,29 +63,30 @@ describe("Today", () => {
       alerts: [],
       sections: [
         {
-          kind: "to-do",
+          kind: "must-do",
           cards: [
             {
               kind: "evidence",
               evidenceKind: "camera",
               pactId: gym,
               name: "Gym",
-              penaltyCents: 500,
-              penaltyIfMissedCents: 500,
+              amountCents: 500,
               editWindowClosesAt: null,
               occurrenceDate: s.date("Mon"),
               dueAt: s.at("Tue 00:00"),
               dueBy: null,
             },
           ],
+          totalCents: 500,
         },
         {
           kind: "coming-up",
           cards: [
             {
+              kind: "coming-up",
               pactId: stretch,
               name: "Stretch",
-              penaltyCents: 300,
+              amountCents: 300,
               editWindowClosesAt: s.at("Mon 23:40"),
               opensOn: s.date("Tue"),
               startDate: null,
@@ -108,36 +109,35 @@ describe("Today", () => {
     s.setClockTo("Tue 10:00");
     expect(owner.today().sections).toEqual([
       {
-        kind: "to-do",
+        kind: "must-do",
         cards: [
           {
             kind: "evidence",
             evidenceKind: "camera",
             pactId: stretch,
             name: "Stretch",
-            penaltyCents: 500,
-            penaltyIfMissedCents: 500,
+            amountCents: 500,
             editWindowClosesAt: null,
             occurrenceDate: s.date("Tue"),
             dueAt: s.at("Wed 00:00"),
             dueBy: null,
           },
         ],
+        totalCents: 500,
       },
     ]);
 
     s.setClockTo("Wed 10:00");
     expect(owner.today().sections).toEqual([
       {
-        kind: "to-do",
+        kind: "must-do",
         cards: [
           {
             kind: "evidence",
             evidenceKind: "camera",
             pactId: gym,
             name: "Gym",
-            penaltyCents: 500,
-            penaltyIfMissedCents: 500,
+            amountCents: 500,
             editWindowClosesAt: null,
             occurrenceDate: s.date("Wed"),
             dueAt: s.at("Thu 00:00"),
@@ -148,14 +148,14 @@ describe("Today", () => {
             evidenceKind: "camera",
             pactId: stretch,
             name: "Stretch",
-            penaltyCents: 500,
-            penaltyIfMissedCents: 500,
+            amountCents: 500,
             editWindowClosesAt: null,
             occurrenceDate: s.date("Wed"),
             dueAt: s.at("Thu 00:00"),
             dueBy: null,
           },
         ],
+        totalCents: 1000,
       },
     ]);
   });
@@ -170,7 +170,7 @@ describe("Today", () => {
 
     expect(owner.today().sections).toEqual([
       {
-        kind: "to-do",
+        kind: "must-do",
         // Midnight ending Tuesday in Auckland.
         cards: [
           {
@@ -178,28 +178,89 @@ describe("Today", () => {
             evidenceKind: "camera",
             pactId: tuesday,
             name: "Tuesday pact",
-            penaltyCents: 500,
-            penaltyIfMissedCents: 500,
+            amountCents: 500,
             editWindowClosesAt: s.at("Mon 09:10"),
             occurrenceDate: s.date("Tue"),
             dueAt: new Date("2026-01-06T11:00:00Z"),
             dueBy: null,
           },
         ],
+        totalCents: 500,
       },
       {
         kind: "coming-up",
         cards: [
           {
+            kind: "coming-up",
             pactId: monday,
             name: "Monday pact",
-            penaltyCents: 500,
+            amountCents: 500,
             editWindowClosesAt: s.at("Mon 09:10"),
             opensOn: s.date("Mon+1"),
             startDate: null,
           },
         ],
       },
+    ]);
+  });
+});
+
+describe("Today's headings", () => {
+  test("Needs action, Must do, Could do and Coming up, each in order, with what Must do and Could do add up to", async () => {
+    const s = scenario();
+    const { owner, reviewer, sam, createPact: createBedtime } = await ownerWithOura(s);
+    const camera = async (
+      name: string,
+      schedule: Weekday[] | Schedule,
+      penaltyCents: number,
+      dates: Pick<NewPact, "dueBy" | "startDate"> = {},
+    ) =>
+      ok(
+        await owner.createPact(
+          cameraPact(name, schedule, { recipientId: sam.id, reviewers: [reviewer], penaltyCents, dates }),
+        ),
+      );
+    await createBedtime("00:00");
+    await camera("Gym", EVERY_DAY, 100);
+    await camera("Walk", ["thu"], 200, { dueBy: "21:00" });
+    await camera("Piano", { kind: "weekly-count", target: 2 }, 400);
+    await camera("Swim", ["mon"], 800, { startDate: s.date("Mon+1") });
+    s.ouraSource.addSleep(owner.id, sleep("Mon 23:00"));
+    s.ouraSource.addSleep(owner.id, sleep("Wed 01:00"));
+    await s.advanceTo("Thu 09:00");
+
+    const shown = owner.today().sections.map((section) => ({
+      kind: section.kind,
+      rows: section.cards.map((card) => [
+        card.kind === "bill" ? card.recipientName : card.name,
+        card.kind,
+        card.amountCents,
+      ]),
+      ...("totalCents" in section && { totalCents: section.totalCents }),
+    }));
+    expect(shown).toEqual([
+      {
+        kind: "needs-action",
+        rows: [
+          ["In bed by midnight", "no-sleep-data", 500],
+          ["In bed by midnight", "missed", 500],
+          ["Gym", "missed", 100],
+          ["Gym", "missed", 100],
+        ],
+      },
+      {
+        kind: "must-do",
+        // Tonight has its own row, even with last night still waiting on Oura.
+        rows: [
+          ["Walk", "evidence", 200],
+          ["In bed by midnight", "automatic", 500],
+          ["Gym", "evidence", 100],
+        ],
+        totalCents: 800,
+      },
+      // Two days short of two.
+      { kind: "could-do", rows: [["Piano", "evidence", 800]], totalCents: 800 },
+      { kind: "coming-up", rows: [["Swim", "coming-up", 800]] },
     ]);
   });
 });
@@ -229,25 +290,28 @@ describe("Today across evidence kinds", () => {
         kind: "coming-up",
         cards: [
           {
+            kind: "coming-up",
             pactId: spanish,
             name: "Spanish",
-            penaltyCents: 200,
+            amountCents: 200,
             editWindowClosesAt: s.at("Mon 09:10"),
             opensOn: s.date("Tue"),
             startDate: null,
           },
           {
+            kind: "coming-up",
             pactId: bed,
             name: "In bed by midnight",
-            penaltyCents: 300,
+            amountCents: 300,
             editWindowClosesAt: s.at("Mon 09:10"),
             opensOn: s.date("Wed"),
             startDate: null,
           },
           {
+            kind: "coming-up",
             pactId: gym,
             name: "Gym",
-            penaltyCents: 700,
+            amountCents: 700,
             editWindowClosesAt: s.at("Mon 09:10"),
             opensOn: s.date("Mon+1"),
             startDate: s.date("Mon+1"),

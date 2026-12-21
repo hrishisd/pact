@@ -16,7 +16,7 @@ import { ankiPact, ITALIAN, ownerWithAnki, SPANISH } from "./testing/anki-pact.t
 import { OperatorAlerted } from "./ports.ts";
 import { failOnCall } from "./testing/fakes.ts";
 import { scenario, type Scenario } from "./testing/scenario.ts";
-import { cards, dayOn, ok, pactOf, statusOn } from "./testing/queries.ts";
+import { cards, cardsUnder, dayOn, ok, pactOf, statusOn } from "./testing/queries.ts";
 
 describe("connecting AnkiWeb", () => {
   test("Profile lists the connection once the owner connects", async () => {
@@ -154,7 +154,7 @@ describe("judging an Anki day", () => {
     deckShows({}, s.date("Tue"), "Tue 21:05");
     await s.advanceTo("Tue 21:10");
     expect(statusOn(owner, pactId, s.date("Tue"))).toBe("satisfied");
-    expect(cards(owner, "to-do")).toEqual([]);
+    expect(cardsUnder(owner, "must-do")).toEqual([]);
 
     deckShows({ learn: 1 }, s.date("Tue"), "Tue 22:25");
     await owner.checkAnki();
@@ -611,15 +611,15 @@ describe("Today", () => {
     const pactId = await createPact({ days: ["tue"] });
 
     await s.advanceTo("Tue 03:00");
-    expect(cards(owner, "to-do")).toEqual([]);
+    expect(cardsUnder(owner, "must-do")).toEqual([]);
 
     s.setClockTo("Tue 04:00");
-    expect(cards(owner, "to-do")).toEqual([
+    expect(cardsUnder(owner, "must-do")).toEqual([
       {
         kind: "anki",
         pactId,
         name: "Spanish",
-        penaltyCents: 500,
+        amountCents: 500,
         editWindowClosesAt: null,
         occurrenceDate: s.date("Tue"),
         dueAt: s.at("Wed 00:00"),
@@ -632,13 +632,13 @@ describe("Today", () => {
 
     deckShows({ new: 10, learn: 2, review: 30 }, s.date("Tue"), "Tue 21:00");
     await s.advanceTo("Tue 21:10");
-    expect(cards(owner, "to-do")).toEqual([
+    expect(cardsUnder(owner, "must-do")).toEqual([
       expect.objectContaining({ kind: "anki", lastCheck: { cardsLeft: 42, checkedAt: s.at("Tue 21:10") } }),
     ]);
 
     deckShows({}, s.date("Tue"), "Tue 22:10");
     await s.advanceTo("Tue 22:10");
-    expect(cards(owner, "to-do")).toEqual([]);
+    expect(cardsUnder(owner, "must-do")).toEqual([]);
     s.setClockTo("Wed 12:00");
     expect(owner.today().yesterday).toEqual([
       expect.objectContaining({ pactId, evidenceKind: "anki", occurrenceDate: s.date("Tue") }),
@@ -653,10 +653,10 @@ describe("Today", () => {
     s.ankiSource.setDeck(owner.id, { id: SPANISH, name: "Languages::Spanish", review: 42 });
     s.ankiSource.setAnkiDay(owner.id, s.date("Tue"), s.at("Tue 20:00"));
     s.setClockTo("Tue 19:59");
-    expect(cards(owner, "to-do")).toEqual([expect.objectContaining({ pactId, deckName: "Spanish" })]);
+    expect(cardsUnder(owner, "must-do")).toEqual([expect.objectContaining({ pactId, deckName: "Spanish" })]);
 
     await s.advanceTo("Tue 20:00");
-    expect(cards(owner, "to-do")).toEqual([expect.objectContaining({ pactId, deckName: "Languages::Spanish" })]);
+    expect(cardsUnder(owner, "must-do")).toEqual([expect.objectContaining({ pactId, deckName: "Languages::Spanish" })]);
     expect(pactOf(owner, pactId)).toMatchObject({ anki: { deckId: SPANISH, deckName: "Languages::Spanish" } });
   });
 
@@ -665,7 +665,7 @@ describe("Today", () => {
     const { owner, createPact } = await ownerWithAnki(s);
     await createPact({ days: ["tue"], dueBy: "02:00" });
     s.setClockTo("Wed 01:00");
-    expect(cards(owner, "to-do")).toEqual([
+    expect(cardsUnder(owner, "must-do")).toEqual([
       expect.objectContaining({ occurrenceDate: s.date("Tue"), dueAt: s.at("Wed 02:00") }),
     ]);
   });
@@ -778,7 +778,7 @@ describe("a rollover hour after noon", () => {
     // Due at 13:00, Tuesday's Anki day, open from 14:00, is still to do on Wednesday morning.
     await createPact({ days: ["tue"], dueBy: "13:00" });
     s.setClockTo("Wed 12:00");
-    expect(cards(owner, "to-do")).toEqual([
+    expect(cardsUnder(owner, "must-do")).toEqual([
       expect.objectContaining({ occurrenceDate: s.date("Tue"), dueAt: s.at("Wed 13:00") }),
     ]);
   });
@@ -984,7 +984,7 @@ describe("a deck gone from Anki", () => {
       ok: true,
       pact: { anki: { deckId: SPANISH, deckName: "Spanish", deckMissing: true } },
     });
-    expect(cards(owner, "to-do")).toEqual([
+    expect(cardsUnder(owner, "must-do")).toEqual([
       expect.objectContaining({ pactId, deckName: "Spanish", deckMissing: true }),
     ]);
 
@@ -1018,7 +1018,7 @@ describe("a deck gone from Anki", () => {
     deckShows({ review: 5 }, s.date("Tue"), "Tue 21:00");
     await s.advanceTo("Tue 21:00");
     expect(owner.pact(pactId)).toMatchObject({ ok: true, pact: { anki: { deckName: "Spanish", deckMissing: false } } });
-    expect(cards(owner, "to-do")).toEqual([expect.objectContaining({ pactId, deckMissing: false })]);
+    expect(cardsUnder(owner, "must-do")).toEqual([expect.objectContaining({ pactId, deckMissing: false })]);
   });
 });
 
@@ -1096,7 +1096,7 @@ describe("changing an Anki pact's deck", () => {
     await s.advanceTo("Tue 20:00");
     expect(statusOn(owner, pactId, s.date("Tue"))).toBe("not-judged");
     expect(s.ankiSource.countCalls.at(-1)).toEqual({ account: owner.id, deckIds: [SPANISH] });
-    expect(cards(owner, "to-do")).toEqual([expect.objectContaining({ pactId, deckName: "Spanish" })]);
+    expect(cardsUnder(owner, "must-do")).toEqual([expect.objectContaining({ pactId, deckName: "Spanish" })]);
     deckShows({}, s.date("Tue"), "Tue 21:00");
     await s.advanceTo("Tue 21:00");
     expect(statusOn(owner, pactId, s.date("Tue"))).toBe("satisfied");
@@ -1138,8 +1138,8 @@ describe("changing an Anki pact's deck", () => {
       ok: true,
       outcome: { kind: "stricter", appliesFrom: s.date("Wed") },
     });
-    expect(cards(owner, "to-do")).toEqual([expect.objectContaining({ pactId, dueAt: s.at("Wed 00:00") })]);
+    expect(cardsUnder(owner, "must-do")).toEqual([expect.objectContaining({ pactId, dueAt: s.at("Wed 00:00") })]);
     s.setClockTo("Wed 09:00");
-    expect(cards(owner, "to-do")).toEqual([expect.objectContaining({ pactId, dueAt: s.at("Wed 22:00") })]);
+    expect(cardsUnder(owner, "must-do")).toEqual([expect.objectContaining({ pactId, dueAt: s.at("Wed 22:00") })]);
   });
 });

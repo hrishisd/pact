@@ -1,4 +1,4 @@
-// How a sheet moves (.scratch/sheet-drag-to-close/spec.md): dragged down, it
+// How a sheet moves (docs/behaviour.md): dragged down, it
 // follows the finger, and letting go far enough down or with a flick closes
 // it, as iOS's own sheets do; otherwise it springs back. However it closes
 // (a drag, its close link, a tap outside it, Escape), it slides down while the

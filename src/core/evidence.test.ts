@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { Schedule } from "../shared/types.ts";
 import { cameraPact, EVERY_DAY, MON_WED_FRI, ownerWithReviewers, photo, submit } from "./testing/camera-pact.ts";
 import { scenario, type AccountHandle } from "./testing/scenario.ts";
-import { cards, ok, owed, pactOf, penaltyDays, statusOn } from "./testing/queries.ts";
+import { cards, cardsUnder, ok, owed, pactOf, penaltyDays, statusOn } from "./testing/queries.ts";
 
 /** How the Weekly count week starting `monday` stands on its heat map. */
 function weekStatus(owner: AccountHandle, pactId: string, monday: string) {
@@ -255,8 +255,7 @@ describe("a photo of some evidence", () => {
   });
 });
 
-// The vacation spec (vac:78, decision 4 of the design review): approved
-// evidence still makes an occurrence under a cover Satisfied, even once the
+// Approved evidence still makes an occurrence under a cover Satisfied, even once the
 // cover has made it Excused.
 describe("a late approval on an Excused occurrence", () => {
   test("evidence waiting when an approved excuse made the day Excused: its approval makes the day Satisfied, with no penalty", async () => {
@@ -495,7 +494,7 @@ describe("a Photo pact", () => {
       }),
     );
     await s.advanceTo("Mon 18:00");
-    expect(cards(owner, "to-do")).toEqual([expect.objectContaining({ pactId: read, evidenceKind: "photo" })]);
+    expect(cardsUnder(owner, "must-do")).toEqual([expect.objectContaining({ pactId: read, evidenceKind: "photo" })]);
 
     const evidenceId = await submit(owner, read);
     ok(await reviewer.decide(evidenceId, { kind: "approve" }));

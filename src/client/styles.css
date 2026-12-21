@@ -1,5 +1,4 @@
-/* Pact: one stylesheet. Palette, type and components follow the settled prototype
-   (tmp/pact-flow-prototype.html). Light theme only in v0. */
+/* Pact: one stylesheet. Light theme only. */
 
 :root {
   --paper: #f1f4f0;
@@ -21,8 +20,8 @@
   --fresh-bg: #ddeafb;
   --excused: #8f5c0c;
   --excused-bg: #f4e8cf;
-  --excused-cell: #c99a3d; /* a heat map's Excused square: lighter than --excused, as the prototype has it */
-  --vacation-line: #a3ada6; /* a heat map's Vacation square: grey hatching, as the prototype has it */
+  --excused-cell: #c99a3d; /* a heat map's Excused square: lighter than --excused */
+  --vacation-line: #a3ada6; /* a heat map's Vacation square: grey hatching */
   --vacation-hatch: #bcc6bf;
   --slate: #4f5675;
   --slate-bg: #e4e6ef;
@@ -1523,7 +1522,7 @@ details.folded .kv {
   display: none;
 }
 
-/* History: the pact page's heat map (ticket 17 prototype, option A). */
+/* History: the pact page's heat map, one square a day, week or period. */
 .hm-scroll {
   overflow-x: auto;
   padding-bottom: 4px;
@@ -1688,7 +1687,7 @@ details.folded .kv {
   gap: 10px;
 }
 
-/* Anki (ticket 02 prototype): the third Source tile, the Connect AnkiWeb step, the deck tree and Today's count. */
+/* Anki: the third Source tile, the Connect AnkiWeb step, the deck tree and Today's count. */
 .k-anki {
   background: var(--sunk);
   color: var(--muted);

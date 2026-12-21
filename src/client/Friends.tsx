@@ -42,7 +42,7 @@ type InviteState =
   | { kind: "ready"; url: string; copied: boolean };
 
 /**
- * Story 6: makes an invite link and opens the phone's share sheet. Without
+ * Makes an invite link and opens the phone's share sheet. Without
  * one, it copies the link. The link stays on screen either way, with Share
  * and Copy, in case the first try didn't go through.
  */

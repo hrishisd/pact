@@ -1,6 +1,5 @@
-// The daily summary's words: plain text and simple HTML, as the email
-// notifications prototype (round 2) has them. What goes in it is decided in
-// stale-items.ts; this only writes it.
+// The daily summary's words: plain text and simple HTML. What
+// goes in it is decided in stale-items.ts; this only writes it.
 
 import { APP_PATHS } from "../shared/api.ts";
 import type { Email } from "./ports.ts";

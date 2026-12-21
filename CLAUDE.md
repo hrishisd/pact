@@ -4,14 +4,14 @@
 
 - Layers: `src/core` decides every domain rule behind `AccountView` (`src/core/core.ts`); `src/server` translates HTTP to core calls; `src/client` renders what the core returns; `src/shared` holds the wire types and paths both sides import.
 - Read `CODING_STANDARDS.md` before writing code.
-- Read `docs/behaviour.md` for how the app behaves now. The feature specs under `.scratch/` record designs as they were decided.
+- Read `docs/behaviour.md` for how the app behaves now. It is the one home of the rules: change it with the code, and point to it rather than repeat it.
 - Run `npm run check` before calling work done.
 
 ## Agent skills
 
 ### Issue tracker
 
-Issues and specs live as local markdown files under `.scratch/<feature>/`. See `docs/agents/issue-tracker.md`.
+Issues and specs for unfinished work live as local markdown files under `.scratch/<feature>/`; finished work is deleted once merged, and its rules live in `docs/behaviour.md`. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 

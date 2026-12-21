@@ -22,13 +22,14 @@
 // operator (whose first sign-in may create an account without an invite) is
 // "owner".
 
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { onTestFinished } from "vitest";
 import { wallTime } from "../calendar.ts";
 import { addDays } from "../../shared/calendar.ts";
 import { createPactCore, type AccountView, type PactCore } from "../core.ts";
+import { openDatabase } from "../db.ts";
 import { operatorAlerts, type OperatorAlerts } from "../operator-alerts.ts";
 import type { AccountId, AppleHealthUpload, ChangePactResult, LocalDate, SignInResult } from "../../shared/types.ts";
 import {
@@ -120,9 +121,17 @@ const OPERATOR = "owner";
 /** Where the app is: links in emails start with it. */
 const APP_URL = "https://pact.example.test";
 
+/**
+ * A new database's bytes, every migration applied. Each scenario starts from a
+ * copy, because running the migrations takes about 40 ms. The core still opens
+ * the copy with `openDatabase`, as in production.
+ */
+const MIGRATED_DATABASE = openDatabase(":memory:").serialize();
+
 export function scenario(): Scenario {
   const dir = mkdtempSync(join(tmpdir(), "pact-test-"));
   const dbPath = join(dir, "pact.db");
+  writeFileSync(dbPath, MIGRATED_DATABASE);
   const clock = new FakeClock(at("Mon 09:00"));
   const notifier = new RecordingNotifier();
   const mailer = new RecordingMailer();

@@ -316,7 +316,7 @@ describe("payments in a ledger's history", () => {
   });
 });
 
-describe("a ledger's credit (R12)", () => {
+describe("a ledger's credit", () => {
   /** Gym, Mon/Wed/Fri at $5: Monday Missed, paid $5 and approved, then excused at Tue 09:00. */
   async function mondayPaidThenExcused() {
     const s = scenario();
