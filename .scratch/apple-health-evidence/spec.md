@@ -35,7 +35,7 @@ The Oura Ring evidence kind stays. A later version may move Oura pacts onto Appl
 
 ### Shared bedtime logic
 
-Oura Ring and Apple Health pacts are both **bedtime pacts**: the same terms (in-bed-by time, Fixed days, no description, no due-by), the same night (opens at the start of its date, closes at 18:00 the next day), the same verdict, reminders, 15:00 no-data push and Today cards. Ticket 01 first moves this logic off Oura-only names and types onto a bedtime concept fed by a source, with no change in behaviour. The two kinds differ only in:
+Oura Ring and Apple Health pacts are both **bedtime pacts**: the same terms (in-bed-by time, Fixed days, no description, no due-by), the same night (opens at the start of its date, closes at 18:00 the next day), the same verdict, reminders, 15:00 no-data push and Today cards. This logic is a bedtime concept fed by a source, not named after Oura. The two kinds differ only in:
 
 - **Where sleep comes from.** Oura: Pact polls Oura's API. Apple Health: the Shortcut posts samples to Pact.
 - **The clock a night is read on.** Oura: Oura's reported UTC offset, with the existing earlier-clock rules. Apple Health: the account's timezone, with the existing timezone-change rules, as Camera and Anki days are. A Shortcut's dates carry the phone's current offset, not the offset where the sleep happened, so they are no good as a clock; the instants are still exact.

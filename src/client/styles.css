@@ -1522,7 +1522,7 @@ details.folded .kv {
   display: none;
 }
 
-/* History: the pact page's heat map one square a day, week or period. */
+/* History: the pact page's heat map, one square a day, week or period. */
 .hm-scroll {
   overflow-x: auto;
   padding-bottom: 4px;

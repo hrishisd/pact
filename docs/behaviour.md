@@ -30,7 +30,7 @@ The terms are checked in `pact-rules.ts` (`checkedTerms`); due times are worked 
 ### Every 2 weeks and Once a month
 
 - These are period schedules: one approved photo on any day of the period Satisfies it, and a period with none is Missed with one penalty. A period is two Monday-to-Sunday weeks counted from the pact's first, or a calendar month, and is due at the end of its last day.
-- The form offers "this" period or the "next". This one isn't offered when it is due within an hour, and is picked to start with when 7 or more days of it are left, counting today. With a later start date, the first period is the first one starting on or after it.
+- The form offers "this" period or the "next": the next month, or the two weeks from next Monday. This one isn't offered when it is due within an hour, and is picked to start with when 7 or more days of it are left, counting today. With a later start date, the first period is the first one starting on or after it.
 - Reminders go off only in the **reminder window**, the period's last 7 days, on days with no evidence. Today shows the period under Could do today, with its spare days, and under Must do today once it has none.
 - A **trip ahead** is a vacation, waiting or approved, that doesn't cover the period but starts after its first day and reaches its last 7 days. Pact then says "Do it by" the day before the trip, counts spare days up to that day, and starts the reminder window 7 days before the trip. No reminder goes off on the trip's own days; reminders resume if the owner is back before the period ends (`trips.ts`).
 - Changes apply from the next period. An end date or an approved end takes effect after a whole period. Request change shows no schedule or start for these pacts.
@@ -41,7 +41,7 @@ Tests: `edit-window.test.ts`.
 
 - For 10 minutes after creation the owner can edit or delete the pact freely (`EDIT_WINDOW_MS`). An edit doesn't restart the window.
 - Reviewers are told they were picked only when the window closes. Evidence sent inside it reaches them then, and until then they can't see or decide it.
-- An edit drops the evidence and outcome of any day the new schedule doesn't have. Another Anki deck drops every day, and the next check judges from the new deck. Moving a One-time deadline takes its evidence along.
+- An edit drops the evidence and outcome of any day the new schedule doesn't have, or that hasn't opened yet under it. Another Anki deck drops every day, and the next check judges from the new deck. Moving a One-time deadline takes its evidence along.
 - No excuse can be filed in the window, and a vacation doesn't offer the pact yet.
 
 ### Changes and change requests
@@ -50,8 +50,8 @@ Tests: `edit-window.test.ts`.
 
 - **At once:** the name, reminders and added reviewers, even when sent beside terms that wait. Added reviewers are told they were picked, and the pact's other reviewers are told who was added. Why adding a reviewer needs no approval: [ADR 0004](adr/0004-adding-a-reviewer-needs-no-approval.md).
 - **No approval, from the first day not yet open:** changes that tighten the pact, such as a higher penalty, an earlier due-by, more days or a higher target.
-- **Approval:** the description, deck, recipient, removing a reviewer, and anything that relaxes the pact: a lower penalty, a later due-by or in-bed-by time, a later start, an earlier or added end date, fewer days, a lower target.
-- An approved change also applies from the first day not yet open: tomorrow, next Monday for Weekly count, or the next period. A change never rescues an occurrence that is open now; each occurrence keeps the terms that applied to it. An end date approved too late to come before the open day moves to that day.
+- **Approval:** the description, deck, recipient, removing a reviewer, and anything that relaxes the pact: a lower penalty, a later due-by or in-bed-by time, a later start, an earlier or added end date, fewer days, a lower target. On One-time: turning Submit anytime on, a later deadline, or without Submit anytime any other date, even an earlier one.
+- An approved change also applies from the first day not yet open: tomorrow, next Monday for Weekly count, or the next period. A change never rescues an occurrence that is open now; each occurrence keeps the terms that applied to it. The exception is a One-time pact: a change applies to its one occurrence, open or not, until it is judged. An end date approved too late to come before the open day moves to that day.
 - The schedule kind never changes. A start date can't change once the pact has started, and a Weekly count one moves only to a Monday.
 - One change request waits at a time. While it waits, only at-once changes are accepted.
 - Each reminder must go off before the due time in force and before the one a waiting request asks for.
@@ -91,13 +91,13 @@ Tests: `edit-window.test.ts`.
   2. An approved excuse or vacation: Excused.
   3. Evidence waiting for a reviewer: judging waits for the decision.
   4. Otherwise: Missed, with the penalty.
-- Approved evidence makes a day Satisfied at the due time, not before; approved after it, at once. A rejection makes the day Missed at once, even before the due time, unless a cover was already approved for it.
-- A Weekly count week is judged when it is due, or by the last decision after that. It is Satisfied when its days of approved evidence reach the target. A Missed week costs one penalty: the days short times the pact's penalty.
+- Approved evidence makes a day Satisfied at the due time, not before; approved after it, at once. On Fixed days and One-time a rejection makes the occurrence Missed at once, even before the due time, unless a cover was already approved for it. On Weekly count, Every 2 weeks and Once a month a rejected day just doesn't count, and another day can make it up.
+- A Weekly count week is judged when it is due, or by the later decision that settles it: the approval that reaches the target, or the last one waiting. It is Satisfied when its days of approved evidence reach the target. A Missed week costs one penalty: the days short times the pact's penalty.
 - An outcome stands, with two exceptions. An approved excuse or vacation turns Missed into Excused and removes the penalty. Approving evidence that was still waiting when the day was Excused turns it Satisfied.
 - A penalty on a bill never changes.
 - The penalty and its recipient are those of the terms that applied to the occurrence.
 - Photos still being stored at the due time were received in time: judging waits for them, for up to 2 minutes. An AnkiWeb check still running then holds it for up to 3 (`judging.ts`).
-- The owner gets a push for each Missed occurrence, with two exceptions: none for a day an excuse or vacation covers, even a waiting one; and none when a rejection judged the day Missed, as the rejection's push says it. A Weekly count week a rejection judges Missed gets both.
+- The owner gets a push for each Missed occurrence, with two exceptions: none for a day an excuse or vacation covers, even a waiting one; and none when a rejection judged the day Missed, as the rejection's push says it. A week, two weeks or month a rejection judges Missed gets both.
 
 ### Evidence
 
@@ -105,7 +105,7 @@ Camera and Photo pacts only. `evidence.ts`. Tests: `evidence.test.ts`, `rejectio
 
 - Evidence is 1 to 10 photos for the occurrence open now, before its due time, with an optional note the reviewer sees above them. The push to reviewers doesn't carry the note.
 - One piece of evidence per day may wait or be approved. A rejected day takes no more, on Weekly count too.
-- The owner is told each decision. A rejection stays on Today as an alert until the owner takes the L or files an excuse; on Weekly count, until the week is judged.
+- The owner is told each decision. A rejection stays on Today as an alert until the owner takes the L or files an excuse; on a period schedule it also goes once the period is judged.
 - Take the L accepts a miss and clears its card or alert. It changes nothing on the ledger, and the day stays excusable from the pact's page for the rest of its window.
 - The phone shrinks each photo to 1,280 px on its long edge before sending, which also drops its metadata, location included (`src/client/photos.ts`). The server takes at most 1 MB a photo. Only the item's owner and whoever may decide it can open its photos (`viewPhoto`).
 
@@ -115,7 +115,7 @@ Camera and Photo pacts only. `evidence.ts`. Tests: `evidence.test.ts`, `rejectio
 
 - The first main sleep that starts in the night's window decides the night: Satisfied if it starts before the in-bed-by time, Missed at that time or later. No main sleep by the close means Missed at the close. A judged night isn't judged again from later data.
 - A sleep on time beats an approved excuse, and an approved excuse beats a late sleep.
-- With no data by 15:00 the next day, the owner gets one push for that night and Today shows a No Oura data or No Apple Health data card. A night without the ring looks the same as one not synced yet. Someone with both kinds waiting on a date gets one push naming both.
+- Once the in-bed-by time has passed, Today shows a No Oura data or No Apple Health data card until the night's data arrives or it closes. If there is still none at 15:00 the next day, the owner gets one push for that night, unless an excuse waits or an excuse or vacation is approved for it. A night without the ring looks the same as one not synced yet. Someone with both kinds waiting on a date gets one push naming both.
 
 ### Oura Ring
 
@@ -134,7 +134,7 @@ Camera and Photo pacts only. `evidence.ts`. Tests: `evidence.test.ts`, `rejectio
 - The owner's Pact Health Shortcut uploads sleep samples; Pact never calls Apple, so this connection never Needs reconnecting. The owner controls the data and could change it: Pact shows which app a night came from and doesn't try to detect faking.
 - The connection is an upload key, shown once inside the upload URL and stored only as a hash. Making a new key stops the old one at once. Disconnecting deletes the key and keeps the samples. The key can only upload, and a request's query string is never logged.
 - An upload is `type|start|end|value|source` lines or JSON, at most 1 MB and 5,000 samples. The answer is plain text for the Shortcut to show: how many samples it got and skipped, and when the newest sleep ends, so an upload that left out last night stands out.
-- Samples ending more than 14 days before the upload are left out, and a sample sent twice is kept once. Mindful sessions are kept and counted but judge nothing yet.
+- Samples ending more than 14 days before the upload are left out, and a sample sent twice is kept once. A sample that starts after the upload is left out too. Mindful sessions are kept and counted but judge nothing yet.
 - Samples that aren't "awake" are joined into one sleep when they overlap or are at most 60 minutes apart, never across 18:00. A sleep of 3 hours or more is a main sleep; shorter ones are naps.
 - A night is judged as an upload arrives, or at its close.
 - Today's No Apple Health data card has Sync now, which runs the Shortcut. The setup page and Profile show the last upload.
@@ -159,7 +159,7 @@ An excuse or vacation is a cover (`covers.ts`). When several cover one day, a wa
 `excuses.ts`. Tests: `excuses.test.ts`, `ExcuseSheet.test.tsx`.
 
 - An excuse covers one pact for a range of at most 62 days, with a reason and at most 3 photos.
-- It can cover days ahead, today, past days waiting on evidence, and Missed days for 48 hours (see The 48-hour window), on an Ended pact too.
+- It can cover days ahead, today, past days not judged yet (evidence waiting, or a night with no data), and Missed days for 48 hours (see The 48-hour window), on an Ended pact too.
 - Days after the pact's end, already excused, or on a waiting vacation are skipped. Days no longer on the schedule aren't offered.
 - Excusing any day of a week or period covers all of it. An excuse for any day of a Submit anytime window covers the One-time occurrence.
 - Any one of the pact's reviewers decides it. Approval makes its Missed days Excused, removes their penalties, and judges other days past due as Excused; bedtime nights still wait for data until they close.
@@ -330,5 +330,6 @@ So they aren't proposed again without a new reason:
 - Outcomes and penalties are stored, not worked out when read, because bills point at penalties.
 - There is no "Is this your timezone?" screen at sign-up: Profile shows the timezone and lets people change it.
 - Sheets don't manage focus or trap the keyboard: people use Pact on iPhones, by touch.
+- Out of scope: penalties that escalate, late fees or blocking new pacts while overdue, AI review, streaks and activity feeds, currencies other than USD, and vacations that need no approval.
 
-Not built, and wanted in some form: Oura webhooks, more Oura goals and schedules, mindful-minutes pacts, SMS nudges, a better way to get overdue bills paid, GPS or Strava evidence, "at most X cards left" for Anki.
+Not built, and wanted in some form: Oura webhooks, more Oura goals and schedules, mindful-minutes pacts, SMS nudges, a better way to get overdue bills paid, GPS or Strava evidence, "at most X cards left" for Anki, optimistic updates, offline sending.

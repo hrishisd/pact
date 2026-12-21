@@ -123,7 +123,7 @@ export function coveredSql(pact: string, date: string, state: "waiting" | "appro
  * `date`, judged at `judgedAt` (SQL expressions; ISO strings), opens: the
  * later of its judging and the rejection or withdrawal of a vacation that
  * covered it while it waited. A rejected or withdrawn excuse doesn't
- * move it itself, and nothing reopens it once its penalty is on a bill: a
+ * move it, and nothing reopens it once its penalty is on a bill: a
  * billed penalty can't be excused (`settle`). Bills now wait out a reopened
  * window, but older bills may hold a released penalty. Every read
  * of the window goes through here or `excusableUntil`. It reads vacation_day,
