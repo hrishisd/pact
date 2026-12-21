@@ -261,6 +261,7 @@ The five kinds are evidence, excuses, vacations, payments and change requests.
 - Any command the person sends, refused or not, and signing out forget everything loaded, so no screen shows what was there before their own action; the app then loads the four tabs again in the background, so they are quick again about a round trip later. Signing out stops those loads first. The app's own checks, push subscriptions and previews forget nothing (`post` and `postQuietly`, `src/client/api.ts`; `reloadWhenForgotten`, `src/client/last-loaded.ts`). Test: `api.test.ts`, `last-loaded.test.tsx`.
 - The first screen doesn't wait for Google Fonts: it shows in the device's own fonts until they load (`src/client/index.html`).
 - Each tab or page opens at its top, and Back returns to where the screen was left. After a command that screen may not have loaded again yet; then it opens at its top. Opening or closing a sheet moves nothing (`useNavigation`, `src/client/navigation.ts`). Test: `App.test.tsx`, "each screen's scroll position".
+- A screen that breaks while it renders gives way to "Pact stopped working" with a Reload button, not a blank page (`CrashScreen`, `src/client/crash-screen.tsx`). Test: `crash-screen.test.tsx`.
 
 ## Pull to refresh
 
