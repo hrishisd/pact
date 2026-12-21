@@ -287,6 +287,25 @@ describe("after a decision", () => {
     // Only the load says what went wrong.
     expect(screen.getAllByText(/Something went wrong/)).toHaveLength(1);
   });
+
+  test("an item opened from below the queue keeps its buttons disabled until it has left that list", async () => {
+    let answer = (_waiting: ReviewQueueResponse) => {};
+    const reloaded = new Promise<ReviewQueueResponse>((resolve) => (answer = resolve));
+    const loads = [Promise.resolve([from("Jordan")]), reloaded];
+    stubApi({
+      reviewQueue: answers<ReviewQueueResponse>([]),
+      waitingOnReply: () => loads.shift()!,
+      decide: answers<DecideResponse>({ ok: true }),
+    });
+    const { user } = renderWithUser(<Review timezone="America/New_York" onQueue={vi.fn()} />);
+    await user.click(await screen.findByRole("button", { name: /Vacation/ }));
+
+    await user.click(button("Approve"));
+    expect(button("Approve").disabled).toBe(true);
+
+    await act(async () => answer([]));
+    expect(screen.queryByText("from Jordan")).toBeNull();
+  });
 });
 
 describe("a refresh while an item is being read", () => {

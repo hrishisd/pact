@@ -565,7 +565,13 @@ function ProfileSheet({
     async () => {
       // First, while there's still a session: a signed-out phone shouldn't get this account's pushes.
       await forgetThisDevice();
-      await signOut();
+      try {
+        await signOut();
+      } catch (failure) {
+        // Still signed in, so this phone gets their pushes again.
+        push.check();
+        throw failure;
+      }
       onSignedOut();
     },
     (failure) => `Couldn't sign out. ${failureText(failure, "Check your connection and try again.")}`,

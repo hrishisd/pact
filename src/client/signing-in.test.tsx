@@ -1,5 +1,5 @@
-import { act, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { act, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, onTestFinished, test, vi } from "vitest";
 import { API_PATHS, APP_PATHS, AUTH_BASE_PATH, type MeResponse } from "../shared/api.ts";
 import { App } from "./App.tsx";
 import { renderWithUser } from "./testing/render.tsx";
@@ -96,6 +96,50 @@ describe("signing out", () => {
 
     expect(await screen.findByText(`Couldn't sign out. ${text}`)).toBeTruthy();
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Sign out" }).disabled).toBe(false);
+  });
+
+  test("a failed one, which unsubscribed this device first, subscribes it to pushes again", async () => {
+    const device = {
+      endpoint: "https://push.example.test/1",
+      options: { applicationServerKey: new Uint8Array([0]).buffer },
+      toJSON: () => ({ endpoint: "https://push.example.test/1", keys: { p256dh: "p", auth: "a" } }),
+      unsubscribe: async () => {
+        subscribed = null;
+        return true;
+      },
+    };
+    let subscribed: typeof device | null = device;
+    const pushManager = { getSubscription: async () => subscribed, subscribe: async () => (subscribed = device) };
+    vi.stubGlobal("Notification", { permission: "granted" });
+    vi.stubGlobal("PushManager", class {});
+    Object.defineProperty(navigator, "serviceWorker", {
+      configurable: true,
+      value: {
+        getRegistration: async () => ({ pushManager }),
+        register: async () => {},
+        ready: Promise.resolve({ pushManager }),
+      },
+    });
+    onTestFinished(() => {
+      Reflect.deleteProperty(navigator, "serviceWorker");
+      Reflect.deleteProperty(globalThis, "Notification");
+      Reflect.deleteProperty(globalThis, "PushManager");
+    });
+    serve({
+      [API_PATHS.me]: json(me),
+      [API_PATHS.notifications]: json({ vapidPublicKey: "AA", settings: [], dailySummary: { enabled: false } }),
+      [API_PATHS.pushSubscriptions]: json({ ok: true }),
+      [SIGN_OUT]: () => {
+        expect(subscribed).toBeNull();
+        return serverError();
+      },
+    });
+    const { user } = renderWithUser(<App />);
+    await user.click(await screen.findByRole("button", { name: "Profile" }));
+    await user.click(await screen.findByRole("button", { name: "Sign out" }));
+
+    await screen.findByText(/Couldn't sign out/);
+    await waitFor(() => expect(subscribed).toBe(device));
   });
 
   test("once it goes through, the sign-in screen shows", async () => {

@@ -50,11 +50,10 @@ export function Review({
     if (queue) onQueue(queue.length);
   }, [queue, onQueue]);
 
-  /** Resolves once the queue has reloaded, or couldn't. */
+  /** Resolves once both lists have reloaded, or couldn't: until then the item stays, with its buttons busy. */
   const refresh = async () => {
+    await Promise.all([reload(), reloadWaiting()]);
     setOpenedId(null);
-    void reloadWaiting();
-    await reload();
   };
   const decided = (refusal: string | null) => {
     setNotice(refusal);
