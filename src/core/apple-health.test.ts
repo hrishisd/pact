@@ -8,7 +8,7 @@ import { describe, expect, test } from "vitest";
 import { WEEKDAYS, type AppleHealthSampleFields, type Weekday } from "../shared/types.ts";
 import { bedtimePact } from "./testing/bedtime-pact.ts";
 import { scenario, type AccountHandle, type Scenario } from "./testing/scenario.ts";
-import { cards, dayOn, ok, sectionKinds } from "./testing/queries.ts";
+import { cards, dayOn, ok, cardKinds } from "./testing/queries.ts";
 
 /**
  * An owner in `timezone` (New York unless given) with Apple Health connected,
@@ -317,9 +317,10 @@ describe("judging a night", () => {
 
     expect(cards(owner, "missed")).toEqual([
       {
+        kind: "missed",
         pactId,
         name: "In bed by midnight",
-        penaltyCents: 500,
+        amountCents: 500,
         occurrenceDate: s.date("Tue"),
         missedAt: s.at("Wed 08:00"),
         excusableUntil: s.at("Fri 08:00"),
@@ -607,17 +608,17 @@ describe("Today and the 15:00 push", () => {
     await s.advanceTo("Tue 09:00");
     expect(owner.today().sections).toEqual([
       {
-        kind: "no-sleep-data",
+        kind: "needs-action",
         cards: [
           {
+            kind: "no-sleep-data",
             pactId,
             name: "In bed by midnight",
-            penaltyCents: 500,
+            amountCents: 500,
             evidenceKind: "apple_health",
             connectionProblem: null,
             occurrenceDate: s.date("Mon"),
             closesAt: s.at("Tue 18:00"),
-            tonight: null,
           },
         ],
       },
@@ -625,7 +626,7 @@ describe("Today and the 15:00 push", () => {
 
     s.setClockTo("Tue 09:05");
     await upload(owner, sleepSample("Mon 23:00", "Tue 07:00"));
-    expect(sectionKinds(owner)).toEqual([]);
+    expect(cardKinds(owner)).toEqual([]);
   });
 
   test("still no sleep at 15:00: one push telling the owner to sync from Pact", async () => {

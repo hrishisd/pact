@@ -8,7 +8,7 @@ import { describe, expect, test } from "vitest";
 import type { NewPact, Schedule } from "../shared/types.ts";
 import { bedtimePact, ownerWithOura } from "./testing/bedtime-pact.ts";
 import { MON_WED_FRI, ownerWithReviewers, photo, submit } from "./testing/camera-pact.ts";
-import { cards, changed, ok, owed, pactOf, penalties } from "./testing/queries.ts";
+import { cardsUnder, changed, ok, owed, pactOf, penalties } from "./testing/queries.ts";
 import type { AccountHandle, Scenario } from "./testing/scenario.ts";
 import { scenario } from "./testing/scenario.ts";
 
@@ -264,7 +264,7 @@ describe("the reminder window", () => {
     const call = await createPact("Call Grandma", MONTHLY);
 
     s.setClockTo("Sat+2 10:00");
-    expect(cards(owner, "could-do")).toEqual([
+    expect(cardsUnder(owner, "could-do")).toEqual([
       expect.objectContaining({
         pactId: call,
         occurrenceDate: "2026-01-01",
@@ -273,16 +273,16 @@ describe("the reminder window", () => {
         period: { scheduleKind: "once-a-month", sessions: 0, waiting: 0, target: 1, daysLeft: 8, spareDays: 7 },
       }),
     ]);
-    expect(cards(owner, "to-do")).toEqual([]);
+    expect(cardsUnder(owner, "must-do")).toEqual([]);
 
     s.setClockTo("Sat+3 10:00");
-    expect(cards(owner, "could-do")).toEqual([]);
-    expect(cards(owner, "to-do")).toEqual([
+    expect(cardsUnder(owner, "could-do")).toEqual([]);
+    expect(cardsUnder(owner, "must-do")).toEqual([
       expect.objectContaining({ pactId: call, period: expect.objectContaining({ daysLeft: 1, spareDays: 0 }) }),
     ]);
 
     await submit(owner, call);
-    expect(cards(owner, "to-do")).toEqual([]);
+    expect(cardsUnder(owner, "must-do")).toEqual([]);
   });
 
   test("a photo in before the last 7 days takes the month off Today", async () => {
@@ -292,9 +292,9 @@ describe("the reminder window", () => {
 
     s.setClockTo("Tue 10:00");
     await submit(owner, call);
-    expect(cards(owner, "could-do")).toEqual([]);
+    expect(cardsUnder(owner, "could-do")).toEqual([]);
     s.setClockTo("Sun+2 10:00");
-    expect(cards(owner, "could-do")).toEqual([]);
+    expect(cardsUnder(owner, "could-do")).toEqual([]);
   });
 
   /**
@@ -337,15 +337,15 @@ describe("the reminder window", () => {
     const trip = { period: "2026-01-01", firstDay: s.date("Wed+3"), lastDay: s.date("Thu+4"), doItBy: s.date("Tue+3") };
 
     s.setClockTo("Tue+2 10:00");
-    expect(cards(owner, "could-do").map((card) => "pactId" in card && card.pactId)).toEqual([call]);
+    expect(cardsUnder(owner, "could-do").map((card) => "pactId" in card && card.pactId)).toEqual([call]);
     s.setClockTo("Wed+2 10:00");
-    expect(cards(owner, "could-do").find((card) => "pactId" in card && card.pactId === call)).toMatchObject({
+    expect(cardsUnder(owner, "could-do").find((card) => "pactId" in card && card.pactId === call)).toMatchObject({
       tripAhead: trip,
       // Wed to the Tue before the trip is 7 days, and one is needed.
       period: { daysLeft: 7, spareDays: 6 },
     });
     s.setClockTo("Tue+3 10:00");
-    expect(cards(owner, "to-do").find((card) => "pactId" in card && card.pactId === call)).toMatchObject({
+    expect(cardsUnder(owner, "must-do").find((card) => "pactId" in card && card.pactId === call)).toMatchObject({
       period: { daysLeft: 1, spareDays: 0 },
     });
     expect(pactOf(owner, call).tripAhead).toEqual(trip);
@@ -353,7 +353,7 @@ describe("the reminder window", () => {
     // Once it starts, the advice is gone, and the month is due as ever.
     s.setClockTo("Wed+3 10:00");
     expect(pactOf(owner, call).tripAhead).toBeNull();
-    const card = cards(owner, "could-do").find((c) => "pactId" in c && c.pactId === call);
+    const card = cardsUnder(owner, "could-do").find((c) => "pactId" in c && c.pactId === call);
     expect(card).toBeDefined();
     expect(card).not.toHaveProperty("tripAhead");
   });

@@ -15,7 +15,7 @@ import {
   recordPayment,
 } from "./testing/camera-pact.ts";
 import { scenario, type AccountHandle } from "./testing/scenario.ts";
-import { ok } from "./testing/queries.ts";
+import { cards, cardsUnder, ok } from "./testing/queries.ts";
 
 describe("Wednesday bills", () => {
   test("a week's penalties all go on the next Wednesday's bill, due a week later, and the owner is told", async () => {
@@ -270,13 +270,11 @@ describe("Today and the bill", () => {
     const s = scenario();
     const { owner, sam } = await fifteenOwed(s);
     await s.advanceTo("Wed+1 17:00");
-    const cardsOf = (kind: "to-do" | "could-do") =>
-      owner.today().sections.flatMap((section) => (section.kind === kind ? section.cards : []));
-    expect([...cardsOf("to-do"), ...cardsOf("could-do")].filter((card) => card.kind === "bill")).toEqual([]);
+    expect(cards(owner, "bill")).toEqual([]);
 
     await s.advanceTo("Wed+1 18:00");
-    expect(cardsOf("to-do").filter((card) => card.kind === "bill")).toEqual([]);
-    expect(cardsOf("could-do").filter((card) => card.kind === "bill")).toEqual([
+    expect(cardsUnder(owner, "must-do").filter((card) => card.kind === "bill")).toEqual([]);
+    expect(cardsUnder(owner, "could-do").filter((card) => card.kind === "bill")).toEqual([
       {
         kind: "bill",
         recipientId: sam.id,
@@ -293,9 +291,7 @@ describe("Today and the bill", () => {
     const { owner, sam } = await fifteenOwed(s);
     await s.advanceTo("Wed+1 18:00");
     await recordPayment(owner, { recipientId: sam.id, amountCents: 1500 });
-    const today = owner.today();
-    const cards = today.sections.flatMap((section) => (section.kind === "to-do" ? section.cards : []));
-    expect(cards.filter((card) => card.kind === "bill")).toEqual([]);
+    expect(cards(owner, "bill")).toEqual([]);
     expect(owner.ledgers()[0]!.billDue).toBeNull();
   });
 });
@@ -550,12 +546,8 @@ describe("Overdue", () => {
     await createPact("Run", MON_WED_FRI, { reviewers: [bob, alice], recipientId: toAlice.recipient.id });
     await s.advanceTo("Wed+2 18:00");
 
-    const today = owner.today();
-    const cards = today.sections.flatMap((section) =>
-      section.kind === "to-do" || section.kind === "could-do" ? section.cards : [],
-    );
-    expect(cards.flatMap((card) => (card.kind === "bill" ? [card.recipientName] : []))).toEqual(["alice", "Bob"]);
-    expect(today.alerts).toEqual([
+    expect(cards(owner, "bill").map((card) => card.recipientName)).toEqual(["alice", "Bob"]);
+    expect(owner.today().alerts).toEqual([
       expect.objectContaining({ kind: "bill-overdue", recipientName: "alice", reviewerNames: ["alice", "Bob"] }),
       expect.objectContaining({ kind: "bill-overdue", recipientName: "Bob", reviewerNames: ["alice", "Bob"] }),
     ]);

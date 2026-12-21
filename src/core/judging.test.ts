@@ -19,9 +19,10 @@ describe("judging at the end of a scheduled day", () => {
     expect(owner.ledgers()).toEqual([expect.objectContaining({ name: "Sam", owedCents: 500, paidCents: 0 })]);
     expect(cards(owner, "missed")).toEqual([
       {
+        kind: "missed",
         pactId: gym,
         name: "Gym",
-        penaltyCents: 500,
+        amountCents: 500,
         occurrenceDate: s.date("Mon"),
         missedAt: s.at("Tue 00:00"),
         excusableUntil: s.at("Thu 00:00"),
@@ -218,9 +219,10 @@ describe("judging over a week", () => {
     // Monday was Missed at Tue 00:00, over 48 hours ago, so only Wednesday is on Today.
     expect(cards(owner, "missed")).toEqual([
       {
+        kind: "missed",
         pactId: gym,
         name: "Gym",
-        penaltyCents: 500,
+        amountCents: 500,
         occurrenceDate: s.date("Wed"),
         missedAt: s.at("Thu 00:00"),
         excusableUntil: s.at("Sat 00:00"),
@@ -283,7 +285,7 @@ describe("judging over a week", () => {
 });
 
 describe("Today's order", () => {
-  test("To do, then Missed, then Coming up, with Waiting for approval last", async () => {
+  test("Needs action, then Must do, then Coming up, with Waiting for approval last", async () => {
     const s = scenario();
     const { owner, createPact } = await ownerWithReviewers(s);
     const gym = await createPact("Gym", ["mon", "tue"]);
@@ -295,10 +297,10 @@ describe("Today's order", () => {
     await s.advanceTo("Tue 10:00");
 
     const today = owner.today();
-    expect(today.sections.map((section) => section.kind)).toEqual(["to-do", "missed", "coming-up"]);
+    expect(today.sections.map((section) => section.kind)).toEqual(["needs-action", "must-do", "coming-up"]);
     expect(
       today.sections.flatMap((section) => section.cards.map((card) => ("pactId" in card ? card.pactId : null))),
-    ).toEqual([gym, gym, run, swim]);
+    ).toEqual([gym, run, gym, swim]);
     expect(today.waiting).toEqual([expect.objectContaining({ pactId: run })]);
   });
 });

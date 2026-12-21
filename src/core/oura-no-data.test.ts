@@ -8,7 +8,7 @@ import { describe, expect, test } from "vitest";
 import { OperatorAlerted } from "./ports.ts";
 import { ownerWithOura, sleep } from "./testing/bedtime-pact.ts";
 import { scenario, type Scenario } from "./testing/scenario.ts";
-import { ok, sectionKinds, statusOn } from "./testing/queries.ts";
+import { cardKinds, cards, changed, ok, statusOn } from "./testing/queries.ts";
 
 /** An owner whose Mon night was Satisfied, so Tue night is the one waiting on Oura. */
 async function tueNightWaiting(s: Scenario) {
@@ -20,26 +20,42 @@ async function tueNightWaiting(s: Scenario) {
 }
 
 describe("the No Oura data card", () => {
-  test("Wed 09:00, Tue night not judged: Today shows it first, with the 18:00 cutoff and tonight's deadline", async () => {
+  test("Wed 09:00, Tue night not judged: Today shows it first, with the 18:00 cutoff, and tonight under Must do", async () => {
     const s = scenario();
     const { owner, pactId } = await tueNightWaiting(s);
     await s.advanceTo("Wed 09:00");
 
     expect(owner.today().sections).toEqual([
       {
-        kind: "no-sleep-data",
+        kind: "needs-action",
         cards: [
           {
+            kind: "no-sleep-data",
             pactId,
             name: "In bed by midnight",
-            penaltyCents: 500,
+            amountCents: 500,
             evidenceKind: "oura",
             connectionProblem: null,
             occurrenceDate: s.date("Tue"),
             closesAt: s.at("Wed 18:00"),
-            tonight: { occurrenceDate: s.date("Wed"), dueAt: s.at("Thu 00:00"), inBedBy: "00:00" },
           },
         ],
+      },
+      {
+        kind: "must-do",
+        cards: [
+          {
+            kind: "automatic",
+            pactId,
+            name: "In bed by midnight",
+            amountCents: 500,
+            editWindowClosesAt: null,
+            occurrenceDate: s.date("Wed"),
+            dueAt: s.at("Thu 00:00"),
+            inBedBy: "00:00",
+          },
+        ],
+        totalCents: 500,
       },
     ]);
   });
@@ -50,19 +66,22 @@ describe("the No Oura data card", () => {
     s.setClockTo("Tue 08:00");
     await createPact("00:00", ["thu"]);
     await s.advanceTo("Wed 09:00");
-    expect(sectionKinds(owner)).toEqual(["no-sleep-data", "coming-up"]);
+    expect(cardKinds(owner)).toEqual(["no-sleep-data", "automatic", "coming-up"]);
   });
 
-  test("shows from the in-bed-by time until the night is judged; a night with no pact tonight carries no deadline", async () => {
+  test("shows from the in-bed-by time until the night is judged; with no night tonight, it stands alone", async () => {
     const s = scenario();
     const { owner, createPact } = await ownerWithOura(s);
     await createPact("00:00", ["tue"]);
     await s.advanceTo("Tue 23:59");
-    expect(sectionKinds(owner)).toEqual(["automatic"]);
+    expect(cardKinds(owner)).toEqual(["automatic"]);
 
     await s.advanceTo("Wed 00:00");
     expect(owner.today().sections).toEqual([
-      { kind: "no-sleep-data", cards: [expect.objectContaining({ occurrenceDate: s.date("Tue"), tonight: null })] },
+      {
+        kind: "needs-action",
+        cards: [expect.objectContaining({ kind: "no-sleep-data", occurrenceDate: s.date("Tue") })],
+      },
     ]);
 
     s.ouraSource.addSleep(owner.id, sleep("Tue 23:30"));
@@ -70,11 +89,20 @@ describe("the No Oura data card", () => {
     expect(owner.today().sections).toEqual([]);
   });
 
+  test("last night's card and tonight's each show their own night's penalty", async () => {
+    const s = scenario();
+    const { owner, pactId } = await tueNightWaiting(s);
+    ok(await owner.changePact(pactId, changed(owner, pactId, { penaltyCents: 1000 })));
+    await s.advanceTo("Wed 09:00");
+    expect(cards(owner, "no-sleep-data")).toEqual([expect.objectContaining({ amountCents: 500 })]);
+    expect(cards(owner, "automatic")).toEqual([expect.objectContaining({ amountCents: 1000 })]);
+  });
+
   test("at 18:00 it becomes a Missed card", async () => {
     const s = scenario();
     const { owner } = await tueNightWaiting(s);
     await s.advanceTo("Wed 18:00");
-    expect(sectionKinds(owner)).toEqual(["missed", "automatic"]);
+    expect(cardKinds(owner)).toEqual(["missed", "automatic"]);
   });
 
   test("an excuse filed for the night from the card moves it to Waiting for approval", async () => {
@@ -87,7 +115,7 @@ describe("the No Oura data card", () => {
     );
 
     const today = owner.today();
-    expect(today.sections.map((section) => section.kind)).toEqual(["automatic"]);
+    expect(cardKinds(owner)).toEqual(["automatic"]);
     expect(today.waiting).toEqual([
       expect.objectContaining({
         kind: "excuse",
@@ -111,7 +139,7 @@ describe("checking Oura now", () => {
     await owner.checkOura();
 
     expect(statusOn(owner, pactId, s.date("Tue"))).toBe("satisfied");
-    expect(sectionKinds(owner)).toEqual(["automatic"]);
+    expect(cardKinds(owner)).toEqual(["automatic"]);
   });
 
   test("two checks 10 s apart make one Oura call; 16 s apart, two", async () => {

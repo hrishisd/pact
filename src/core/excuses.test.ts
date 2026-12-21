@@ -470,9 +470,14 @@ describe("Take the L", () => {
     const { s, owner, gym } = await gymMissedMonday();
     expect(owner.today().sections).toEqual([
       {
-        kind: "missed",
+        kind: "needs-action",
         cards: [
-          expect.objectContaining({ pactId: gym, occurrenceDate: s.date("Mon"), excusableUntil: s.at("Thu 00:00") }),
+          expect.objectContaining({
+            kind: "missed",
+            pactId: gym,
+            occurrenceDate: s.date("Mon"),
+            excusableUntil: s.at("Thu 00:00"),
+          }),
         ],
       },
     ]);

@@ -1204,26 +1204,30 @@ export type TodayAlert =
        */
       reviewerNames: string[];
     };
+/** A heading on Today and its cards, in the order shown. */
 export type TodaySection =
-  /** Bedtime nights past their in-bed-by time whose sleep hasn't arrived yet, soonest cutoff first. */
-  | { kind: "no-sleep-data"; cards: TodayNoSleepDataCard[] }
+  /**
+   * Bedtime nights past their in-bed-by time whose sleep hasn't arrived yet,
+   * soonest cutoff first; then occurrences judged Missed in the last 48
+   * hours, latest first, except those Missed through a rejection (alerts) and accepted misses.
+   */
+  | { kind: "needs-action"; cards: (TodayNoSleepDataCard | TodayMissedCard)[] }
   /**
    * What must be done today, soonest due first: Anki days, Camera and Photo
-   * days due today, periods with no spare days, and bills due today.
+   * days due today, periods with no spare days, bills due today, and
+   * bedtime nights that run now. `totalCents` adds up the cards' amounts.
    */
-  | { kind: "to-do"; cards: (TodayToDoCard | TodayAnkiCard | TodayBillCard)[] }
+  | {
+      kind: "must-do";
+      cards: (TodayToDoCard | TodayAnkiCard | TodayBillCard | TodayAutomaticCard)[];
+      totalCents: number;
+    }
   /**
    * What can be done today but needn't be, soonest due first: periods with
-   * spare days, One-time pacts open before their deadline's date, and bills due later.
+   * spare days, One-time pacts open before their deadline's date, and bills
+   * due later. `totalCents` adds up the cards' amounts.
    */
-  | { kind: "could-do"; cards: (TodayToDoCard | TodayBillCard)[] }
-  /**
-   * Occurrences judged Missed in the last 48 hours, latest first, except
-   * those Missed through a rejection (alerts) and accepted misses.
-   */
-  | { kind: "missed"; cards: TodayMissedCard[] }
-  /** Bedtime pacts whose night runs now, soonest deadline first. Nothing to do: its sleep is reported. */
-  | { kind: "automatic"; cards: TodayAutomaticCard[] }
+  | { kind: "could-do"; cards: (TodayToDoCard | TodayBillCard)[]; totalCents: number }
   /** Pacts whose first occurrence hasn't opened yet, soonest first. */
   | { kind: "coming-up"; cards: TodayComingUpCard[] };
 
@@ -1231,7 +1235,11 @@ export type TodaySection =
 interface TodayPactCard {
   pactId: string;
   name: string;
-  penaltyCents: number;
+  /**
+   * What a miss would cost now, or did: the penalty, or on Weekly count the
+   * penalty for each day still short of the target (`missedPenaltyCents`).
+   */
+  amountCents: number;
 }
 
 /** A period on Today: its progress, and the days it has to reach its target. */
@@ -1249,18 +1257,13 @@ export interface TodayPeriod extends PeriodProgress {
 /**
  * A Camera or Photo pact whose occurrence is open today and still takes evidence
  * today. A period (`period` set) shows while today has none and the period's
- * target isn't met or waiting for approval: under To do with no spare
+ * target isn't met or waiting for approval: under Must do with no spare
  * days, else under Could do.
  */
 export interface TodayToDoCard extends TodayPactCard {
   kind: "evidence";
   /** Camera takes the photo live; Photo also takes one from the library or a file. */
   evidenceKind: PhotoKind;
-  /**
-   * What a miss would cost now: the penalty, or on Weekly count the penalty
-   * for each day still short of the target (`missedPenaltyCents`).
-   */
-  penaltyIfMissedCents: number;
   /** When its edit window closes; null once it has. */
   editWindowClosesAt: Date | null;
   /** The open occurrence's day in the owner's timezone: for a period, its first day. */
@@ -1320,8 +1323,9 @@ export interface EvidenceRejection {
   reason: string;
 }
 
-/** An occurrence judged Missed at its due time; `penaltyCents` is the penalty it added. */
+/** An occurrence judged Missed at its due time; `amountCents` is the penalty it added. */
 export interface TodayMissedCard extends TodayPactCard {
+  kind: "missed";
   /** The occurrence's day in the owner's timezone. */
   occurrenceDate: LocalDate;
   /** When it was judged Missed. */
@@ -1343,7 +1347,7 @@ export type MissedDetail =
    * evidence: it shows as Closed.
    */
   | { kind: "closed"; dueBy: ClockTime }
-  /** Weekly count only: how far the week got. `penaltyCents` is one penalty per day short. */
+  /** Weekly count only: how far the week got. `amountCents` is one penalty per day short. */
   | { kind: "period"; progress: PeriodProgress };
 
 /**
@@ -1351,6 +1355,7 @@ export type MissedDetail =
  * no excuse covers. Syncing it before `closesAt` still counts.
  */
 export interface TodayNoSleepDataCard extends TodayPactCard {
+  kind: "no-sleep-data";
   /** Where its sleep comes from: Oura Ring checks Oura, Apple Health asks the owner to run the Pact Health Shortcut. */
   evidenceKind: BedtimeKind;
   /** Why the night's sleep can't arrive (Oura needs reconnecting, Apple Health has no upload key), or null when it can: syncing won't help, reconnecting or setting up will. */
@@ -1359,12 +1364,11 @@ export interface TodayNoSleepDataCard extends TodayPactCard {
   occurrenceDate: LocalDate;
   /** 18:00 the next day: with no sleep data by then, it's Missed. */
   closesAt: Date;
-  /** Tonight's night of the same pact, which rides on this card instead of an Automatic one; null when there's none. */
-  tonight: { occurrenceDate: LocalDate; dueAt: Date; inBedBy: ClockTime } | null;
 }
 
-/** A bedtime pact's night that runs now. */
+/** A bedtime pact's night that runs now. Nothing to do: its sleep is reported. */
 export interface TodayAutomaticCard extends TodayPactCard {
+  kind: "automatic";
   /** When its edit window closes; null once it has. */
   editWindowClosesAt: Date | null;
   /** The night's day in the owner's timezone. */
@@ -1375,6 +1379,7 @@ export interface TodayAutomaticCard extends TodayPactCard {
 }
 
 export interface TodayComingUpCard extends TodayPactCard {
+  kind: "coming-up";
   /** When its edit window closes; null once it has. */
   editWindowClosesAt: Date | null;
   /** The first occurrence's day in the owner's timezone. */

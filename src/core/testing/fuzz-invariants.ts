@@ -41,6 +41,7 @@ import { localDateOf } from "../calendar.ts";
 import { openWithPragmas, type Db } from "../db.ts";
 import type { NotificationKind } from "../ports.ts";
 import { describeItem, type World } from "./fuzz.ts";
+import { allCards } from "./queries.ts";
 import type { AccountHandle } from "./scenario.ts";
 
 /** A broken invariant: which one, and what was seen. */
@@ -830,21 +831,13 @@ export class Checks {
   /** Today's cards about what to do are for Active pacts, and every pact a card names is the owner's. */
   #todayShowsActivePacts({ who, today, pacts }: Seen): void {
     const byId = new Map(pacts.map((pact) => [pact.id, pact]));
-    for (const section of today.sections) {
-      for (const card of section.cards) {
-        if (!("pactId" in card)) continue;
-        const pact = byId.get(card.pactId);
-        if (!pact) {
-          fail(
-            "today-shows-active-pacts",
-            `${who.name}'s Today has a ${section.kind} card for a pact not in their list`,
-          );
-        } else if (pact.stage === "ended" && section.kind !== "missed") {
-          fail(
-            "today-shows-active-pacts",
-            `${who.name}'s Today has a ${section.kind} card for ${pact.name}, which Ended`,
-          );
-        }
+    for (const card of allCards(today)) {
+      if (card.kind === "bill") continue;
+      const pact = byId.get(card.pactId);
+      if (!pact) {
+        fail("today-shows-active-pacts", `${who.name}'s Today has a ${card.kind} card for a pact not in their list`);
+      } else if (pact.stage === "ended" && card.kind !== "missed") {
+        fail("today-shows-active-pacts", `${who.name}'s Today has a ${card.kind} card for ${pact.name}, which Ended`);
       }
     }
   }
@@ -852,9 +845,7 @@ export class Checks {
   /** Today's overdue alert and bill card say what the ledger says, one of each per recipient at most. */
   #todayShowsBills({ who, today, ledgers }: Seen): void {
     const alerts = today.alerts.flatMap((alert) => (alert.kind === "bill-overdue" ? [alert] : []));
-    const cards = today.sections
-      .flatMap((section) => (section.kind === "to-do" || section.kind === "could-do" ? section.cards : []))
-      .flatMap((card) => ("kind" in card && card.kind === "bill" ? [card] : []));
+    const cards = allCards(today).flatMap((card) => (card.kind === "bill" ? [card] : []));
     const expectedAlerts = ledgers
       .filter(({ summary }) => summary.overdueCents > 0)
       .map(({ summary }) => [summary.recipientId, summary.overdueCents]);

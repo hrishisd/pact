@@ -2,7 +2,7 @@
 // the parts of a pact, Today and the ledgers that tests assert on.
 
 import { termsOf } from "../../shared/terms.ts";
-import type { PactChange, TodaySection } from "../../shared/types.ts";
+import type { PactChange, Today, TodaySection } from "../../shared/types.ts";
 import type { AccountHandle } from "./scenario.ts";
 
 /** `result` when it's `{ ok: true }`; throws its refusal's reason otherwise. */
@@ -44,17 +44,27 @@ export function statusOn(owner: AccountHandle, pactId: string, date: string) {
   return dayOn(owner, pactId, date)?.status.kind;
 }
 
-/** The cards in the owner's Today section `kind`; none if Today has no such section. */
-export function cards<K extends TodaySection["kind"]>(owner: AccountHandle, kind: K): CardsIn[K] {
-  const section = owner.today().sections.find((s) => s.kind === kind);
-  return (section?.cards ?? []) as CardsIn[K];
+type TodayCard = TodaySection["cards"][number];
+
+/** Every card on `today`, in the order shown. */
+export function allCards(today: Today): TodayCard[] {
+  return today.sections.flatMap((section): TodayCard[] => section.cards);
 }
 
-type CardsIn = { [S in TodaySection as S["kind"]]: S["cards"] };
+/** The cards of `kind` on the owner's Today, under any heading, in the order shown. */
+export function cards<K extends TodayCard["kind"]>(owner: AccountHandle, kind: K) {
+  return allCards(owner.today()).filter((card): card is Extract<TodayCard, { kind: K }> => card.kind === kind);
+}
 
-/** The kinds of the owner's Today sections, in order. */
-export function sectionKinds(owner: AccountHandle): TodaySection["kind"][] {
-  return owner.today().sections.map((section) => section.kind);
+/** The cards in the owner's Today section `kind`; none if Today has no such section. */
+export function cardsUnder<K extends TodaySection["kind"]>(owner: AccountHandle, kind: K) {
+  const sections = owner.today().sections;
+  return sections.find((s): s is Extract<TodaySection, { kind: K }> => s.kind === kind)?.cards ?? [];
+}
+
+/** The kind of every card on the owner's Today, in the order shown. */
+export function cardKinds(owner: AccountHandle): TodayCard["kind"][] {
+  return allCards(owner.today()).map((card) => card.kind);
 }
 
 /** What the owner owes on their first ledger (by recipient name), or 0 with no ledger. */

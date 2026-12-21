@@ -32,9 +32,6 @@ import {
   type SubmitEvidenceRefusal,
   type TodayAlert,
   type TodayAnkiCard,
-  type TodayAutomaticCard,
-  type TodayBillCard,
-  type TodayComingUpCard,
   type TodayMissedCard,
   type TodayNoSleepDataCard,
   type TodayPeriod,
@@ -131,13 +128,15 @@ export function Today({
   const ankiConnectionProblem = brokenConnection("anki");
   const waitingOn = (kind: Json<TodayNoSleepDataCard>["evidenceKind"]) =>
     today?.sections.some(
-      (section) => section.kind === "no-sleep-data" && section.cards.some((card) => card.evidenceKind === kind),
+      (section) =>
+        section.kind === "needs-action" &&
+        section.cards.some((card) => card.kind === "no-sleep-data" && card.evidenceKind === kind),
     ) ?? false;
   // Checking can't help while the connection is broken.
   const oura = useCheckNow(!ouraConnectionProblem && waitingOn("oura"), api.checkOura, reload, CHECK_OURA_EVERY_MS);
   const anki = useCheckNow(
     !ankiConnectionProblem &&
-      (today?.sections.some((section) => section.kind === "to-do" && section.cards.some((c) => c.kind === "anki")) ??
+      (today?.sections.some((section) => section.kind === "must-do" && section.cards.some((c) => c.kind === "anki")) ??
         false),
     api.checkAnki,
     reload,
@@ -193,12 +192,12 @@ export function Today({
             {today.vacations?.map((vacation) => (
               <VacationBanner key={vacation.id} vacation={vacation} />
             ))}
-            {headings(today.sections).map((heading) => (
-              <HeadingSection key={heading.title} heading={heading}>
-                {heading.items.map((item) => (
-                  <Item
-                    key={itemKey(item)}
-                    item={item}
+            {today.sections.map((section) => (
+              <HeadingSection key={section.kind} section={section}>
+                {section.cards.map((card) => (
+                  <Row
+                    key={cardKey(card)}
+                    card={card}
                     timezone={timezone}
                     now={now}
                     oura={oura}
@@ -329,119 +328,45 @@ function useCheckNow(
   return { checking, unreachable, join };
 }
 
-/** One pact or bill on Today, from the core's sections, before it goes under a heading. */
-type TodayItem =
-  | { kind: "no-sleep-data"; card: Json<TodayNoSleepDataCard> }
-  | { kind: "missed"; card: Json<TodayMissedCard> }
-  | { kind: "to-do"; card: Json<TodayToDoCard | TodayAnkiCard | TodayBillCard> }
-  | { kind: "automatic"; card: Json<TodayAutomaticCard> }
-  | { kind: "coming-up"; card: Json<TodayComingUpCard> };
+type TodayCard = Json<TodaySection>["cards"][number];
 
-/** A heading on Today and its rows; `total` adds up the rows' amounts beside the title. */
-interface Heading {
-  title: string;
-  items: TodayItem[];
-  total: boolean;
-  /** Needs action: drawn in red. */
-  hot?: true;
-}
-
-/**
- * The core's sections under Today's headings, empty ones left out. Needs
- * action: No sleep data nights, then Missed days. Must do today: To do and
- * tonight's bedtime, soonest first. Could do today: Could do. Then Coming up.
- */
-function headings(sections: Json<TodaySection>[]): Heading[] {
-  const needsAction: TodayItem[] = [];
-  const mustDo: Extract<TodayItem, { kind: "to-do" | "automatic" }>[] = [];
-  const couldDo: TodayItem[] = [];
-  const comingUp: TodayItem[] = [];
-  for (const section of sections) {
-    switch (section.kind) {
-      case "no-sleep-data":
-        for (const card of section.cards) {
-          needsAction.push({ kind: section.kind, card });
-          // Tonight's deadline rides on last night's card: it's due today all the same.
-          if (card.tonight) {
-            const { name, pactId, penaltyCents } = card;
-            mustDo.push({
-              kind: "automatic",
-              card: { name, pactId, penaltyCents, editWindowClosesAt: null, ...card.tonight },
-            });
-          }
-        }
-        break;
-      case "missed":
-        needsAction.push(...section.cards.map((card) => ({ kind: section.kind, card })));
-        break;
-      case "to-do":
-        mustDo.push(...section.cards.map((card) => ({ kind: section.kind, card })));
-        break;
-      case "automatic":
-        mustDo.push(...section.cards.map((card) => ({ kind: section.kind, card })));
-        break;
-      case "could-do":
-        couldDo.push(...section.cards.map((card) => ({ kind: "to-do" as const, card })));
-        break;
-      case "coming-up":
-        comingUp.push(...section.cards.map((card) => ({ kind: section.kind, card })));
-        break;
-    }
-  }
-  // The sort is stable, and each section comes soonest first.
-  mustDo.sort((a, b) => Date.parse(a.card.dueAt) - Date.parse(b.card.dueAt));
-  const all: Heading[] = [
-    { title: "Needs action", items: needsAction, total: false, hot: true },
-    { title: "Must do today", items: mustDo, total: true },
-    { title: "Could do today", items: couldDo, total: true },
-    { title: "Coming up", items: comingUp, total: false },
-  ];
-  return all.filter((heading) => heading.items.length > 0);
-}
-
-/** What a row's left column says: what a miss would cost now, or a bill's amount. */
-function amountOf(item: TodayItem): number {
-  if (item.kind !== "to-do") return item.card.penaltyCents;
-  switch (item.card.kind) {
+/** Each card's React key. */
+function cardKey(card: TodayCard): string {
+  switch (card.kind) {
     case "bill":
-      return item.card.amountCents;
-    case "evidence":
-      return item.card.penaltyIfMissedCents;
-    case "anki":
-      return item.card.penaltyCents;
-  }
-}
-
-/** Each row's React key. */
-function itemKey(item: TodayItem): string {
-  switch (item.kind) {
-    case "to-do":
-      return item.card.kind === "bill" ? `bill:${item.card.recipientId}` : `${item.card.kind}:${item.card.pactId}`;
+      return `bill:${card.recipientId}`;
     case "no-sleep-data":
     case "missed":
-      return `${item.kind}:${item.card.pactId}:${item.card.occurrenceDate}`;
-    case "automatic":
-    case "coming-up":
-      return `${item.kind}:${item.card.pactId}`;
+      return `${card.kind}:${card.pactId}:${card.occurrenceDate}`;
+    default:
+      return `${card.kind}:${card.pactId}`;
   }
 }
 
-/** A heading and its rows in one list. The heading names the region, for screen readers. */
-function HeadingSection({ heading, children }: { heading: Heading; children: ReactNode }) {
+const HEADINGS: Record<TodaySection["kind"], string> = {
+  "needs-action": "Needs action",
+  "must-do": "Must do today",
+  "could-do": "Could do today",
+  "coming-up": "Coming up",
+};
+
+/** A heading and its rows in one list, Needs action's in red. The heading names the region, for screen readers. */
+function HeadingSection({ section, children }: { section: Json<TodaySection>; children: ReactNode }) {
   const id = useId();
   return (
     <section className="stack" aria-labelledby={id}>
       <div className="label spread">
-        <span id={id}>{heading.title}</span>
-        {heading.total && <span>{money(heading.items.reduce((sum, item) => sum + amountOf(item), 0))}</span>}
+        <span id={id}>{HEADINGS[section.kind]}</span>
+        {"totalCents" in section && <span>{money(section.totalCents)}</span>}
       </div>
-      <div className={heading.hot ? "tlist hot" : "tlist"}>{children}</div>
+      <div className={section.kind === "needs-action" ? "tlist hot" : "tlist"}>{children}</div>
     </section>
   );
 }
 
-function Item({
-  item,
+/** A card's row under its heading. */
+function Row({
+  card,
   timezone,
   now,
   oura,
@@ -451,7 +376,7 @@ function Item({
   onFileExcuse,
   onChanged,
 }: {
-  item: TodayItem;
+  card: TodayCard;
   timezone: string;
   now: number;
   /** Where the check of Oura stands. */
@@ -464,94 +389,82 @@ function Item({
   /** After evidence is submitted, a miss is taken or a payment recorded: Today reloads. */
   onChanged: () => void;
 }) {
-  const amountCents = amountOf(item);
-  const openPact = (card: { pactId: string; name: string }) => () => onOpenPact(card.pactId, card.name);
-  switch (item.kind) {
+  if (card.kind === "bill") {
+    return (
+      <TodayRow
+        now={now}
+        amountCents={card.amountCents}
+        name={`Pay ${card.recipientName}`}
+        line={<div className="meta due">By {formatDueAt(card.dueAt, timezone)}</div>}
+        actions={<RecordPaymentAction recipientId={card.recipientId} primary onSent={onChanged} />}
+        onOpen={() => onOpenLedger(card.recipientId, card.recipientName)}
+      />
+    );
+  }
+  const onOpen = () => onOpenPact(card.pactId, card.name);
+  switch (card.kind) {
     case "no-sleep-data":
       return (
         <NoSleepDataRow
-          card={item.card}
-          amountCents={amountCents}
+          card={card}
           now={now}
           check={oura}
-          onOpen={openPact(item.card)}
-          onFileExcuse={() => onFileExcuse(excuseTargetFor(item.card))}
+          onOpen={onOpen}
+          onFileExcuse={() => onFileExcuse(excuseTargetFor(card))}
         />
       );
     case "missed":
       return (
         <TodayRow
-          amountCents={amountCents}
+          amountCents={card.amountCents}
           now={now}
-          name={item.card.name}
-          chip={<span className="chip c-missed">{item.card.detail?.kind === "closed" ? "Closed" : "Missed"}</span>}
-          line={<div className="meta">{missedLine(item.card, timezone)}</div>}
+          name={card.name}
+          chip={<span className="chip c-missed">{card.detail?.kind === "closed" ? "Closed" : "Missed"}</span>}
+          line={<div className="meta">{missedLine(card, timezone)}</div>}
           actions={
             <MissedActions
-              pactId={item.card.pactId}
-              occurrenceDate={item.card.occurrenceDate}
-              excusableUntil={item.card.excusableUntil}
+              pactId={card.pactId}
+              occurrenceDate={card.occurrenceDate}
+              excusableUntil={card.excusableUntil}
               now={now}
-              onFileExcuse={() => onFileExcuse(excuseTargetFor(item.card))}
+              onFileExcuse={() => onFileExcuse(excuseTargetFor(card))}
               onTaken={onChanged}
             />
           }
-          onOpen={openPact(item.card)}
+          onOpen={onOpen}
         />
       );
     case "automatic":
       return (
         <TodayRow
-          amountCents={amountCents}
-          name={item.card.name}
-          editWindowClosesAt={item.card.editWindowClosesAt}
+          amountCents={card.amountCents}
+          name={card.name}
+          editWindowClosesAt={card.editWindowClosesAt}
           now={now}
-          line={<div className="meta">In bed by {clockText(item.card.inBedBy)}</div>}
+          line={<div className="meta">In bed by {clockText(card.inBedBy)}</div>}
           actions={<AutomaticMark />}
-          onOpen={openPact(item.card)}
+          onOpen={onOpen}
         />
       );
     case "coming-up":
       return (
         <TodayRow
-          amountCents={amountCents}
-          name={item.card.name}
-          editWindowClosesAt={item.card.editWindowClosesAt}
+          amountCents={card.amountCents}
+          name={card.name}
+          editWindowClosesAt={card.editWindowClosesAt}
           now={now}
           line={
             <div className="meta">
-              {item.card.startDate === null ? "Next:" : "Starts"} {formatDate(item.card.opensOn)}
+              {card.startDate === null ? "Next:" : "Starts"} {formatDate(card.opensOn)}
             </div>
           }
-          onOpen={openPact(item.card)}
+          onOpen={onOpen}
         />
       );
-    case "to-do":
-      if (item.card.kind === "bill") {
-        const bill = item.card;
-        return (
-          <TodayRow
-            now={now}
-            amountCents={amountCents}
-            name={`Pay ${bill.recipientName}`}
-            line={<div className="meta due">By {formatDueAt(bill.dueAt, timezone)}</div>}
-            actions={<RecordPaymentAction recipientId={bill.recipientId} primary onSent={onChanged} />}
-            onOpen={() => onOpenLedger(bill.recipientId, bill.recipientName)}
-          />
-        );
-      }
-      return item.card.kind === "anki" ? (
-        <AnkiRow card={item.card} amountCents={amountCents} now={now} check={anki} onOpen={openPact(item.card)} />
-      ) : (
-        <EvidenceRow
-          card={item.card}
-          amountCents={amountCents}
-          timezone={timezone}
-          now={now}
-          onOpen={openPact(item.card)}
-          onSubmitted={onChanged}
-        />
-      );
+    case "anki":
+      return <AnkiRow card={card} now={now} check={anki} onOpen={onOpen} />;
+    case "evidence":
+      return <EvidenceRow card={card} timezone={timezone} now={now} onOpen={onOpen} onSubmitted={onChanged} />;
   }
 }
 
@@ -561,14 +474,12 @@ function Item({
  */
 function EvidenceRow({
   card,
-  amountCents,
   timezone,
   now,
   onOpen,
   onSubmitted,
 }: {
   card: Json<TodayToDoCard>;
-  amountCents: number;
   timezone: string;
   now: number;
   onOpen: () => void;
@@ -577,7 +488,7 @@ function EvidenceRow({
   const { period } = card;
   return (
     <TodayRow
-      amountCents={amountCents}
+      amountCents={card.amountCents}
       name={card.name}
       dots={period && <PeriodDots period={period} />}
       editWindowClosesAt={card.editWindowClosesAt}
@@ -663,19 +574,16 @@ function AutomaticMark() {
  * Last night's bedtime, whose sleep hasn't arrived yet: syncing it before
  * 6pm still counts. Oura's syncs from the Oura app, and Today checks Oura
  * itself; Apple Health's comes from the Pact Health Shortcut, which Sync now
- * runs. File excuse covers a night without the tracker. Tonight's deadline,
- * which rides on its card, has its own row under Must do today.
+ * runs. File excuse covers a night without the tracker.
  */
 function NoSleepDataRow({
   card,
-  amountCents,
   now,
   check,
   onOpen,
   onFileExcuse,
 }: {
   card: Json<TodayNoSleepDataCard>;
-  amountCents: number;
   now: number;
   /** Where the check of Oura stands; an Apple Health night doesn't use it. */
   check: CheckState;
@@ -696,7 +604,7 @@ function NoSleepDataRow({
   return (
     <TodayRow
       now={now}
-      amountCents={amountCents}
+      amountCents={card.amountCents}
       name={card.name}
       chip={
         checking ? (
@@ -735,13 +643,11 @@ function NoSleepDataRow({
  */
 function AnkiRow({
   card,
-  amountCents,
   now,
   check: { checking, unreachable },
   onOpen,
 }: {
   card: Json<TodayAnkiCard>;
-  amountCents: number;
   now: number;
   check: CheckState;
   onOpen: () => void;
@@ -750,7 +656,7 @@ function AnkiRow({
   const due = <span className="due">by {card.dueBy === null ? "midnight" : clockText(card.dueBy)}</span>;
   return (
     <TodayRow
-      amountCents={amountCents}
+      amountCents={card.amountCents}
       name={card.name}
       editWindowClosesAt={card.editWindowClosesAt}
       now={now}

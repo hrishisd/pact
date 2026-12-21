@@ -8,7 +8,7 @@ import { bedtimePact, ownerWithOura, sleep } from "./testing/bedtime-pact.ts";
 import { photo } from "./testing/camera-pact.ts";
 import { failOnCall } from "./testing/fakes.ts";
 import { scenario, type AccountHandle } from "./testing/scenario.ts";
-import { cards, ok, sectionKinds, statusOn } from "./testing/queries.ts";
+import { cards, ok, cardKinds, statusOn } from "./testing/queries.ts";
 
 /** How the night of `date` stands, as an excuse for it would see it. */
 function night(owner: AccountHandle, pactId: string, date: string) {
@@ -134,9 +134,10 @@ describe("judging a night", () => {
     expect(owner.ledgers()).toEqual([expect.objectContaining({ owedCents: 500 })]);
     expect(cards(owner, "missed")).toEqual([
       {
+        kind: "missed",
         pactId,
         name: "In bed by midnight",
-        penaltyCents: 500,
+        amountCents: 500,
         occurrenceDate: s.date("Tue"),
         missedAt: s.at("Wed 07:00"),
         excusableUntil: s.at("Fri 07:00"),
@@ -362,8 +363,10 @@ describe("a traveller's night closes at 18:00 on Oura's clock", () => {
     await s.advanceTo("Wed 18:00");
     expect(night(owner, pactId, s.date("Tue"))).toBe("not-judged");
     expect(owner.today().sections[0]).toEqual({
-      kind: "no-sleep-data",
-      cards: [expect.objectContaining({ occurrenceDate: s.date("Tue"), closesAt: s.at("Wed 23:00") })],
+      kind: "needs-action",
+      cards: [
+        expect.objectContaining({ kind: "no-sleep-data", occurrenceDate: s.date("Tue"), closesAt: s.at("Wed 23:00") }),
+      ],
     });
 
     // Asleep at 15:00 Wed in Honolulu (20:00 in New York), which Oura's clock puts in Tue night.
@@ -572,24 +575,26 @@ describe("Today", () => {
     const s = scenario();
     const { owner, createPact } = await ownerWithOura(s);
     const pactId = await createPact("00:00");
-    // From creation, in the edit window too, it is under Automatic and never To do.
-    expect(sectionKinds(owner)).toEqual(["automatic"]);
+    // From creation, in the edit window too, its card is Automatic, never one to do.
+    expect(cardKinds(owner)).toEqual(["automatic"]);
     await s.advanceTo("Mon 20:00");
 
     expect(owner.today().sections).toEqual([
       {
-        kind: "automatic",
+        kind: "must-do",
         cards: [
           {
+            kind: "automatic",
             pactId,
             name: "In bed by midnight",
-            penaltyCents: 500,
+            amountCents: 500,
             editWindowClosesAt: null,
             occurrenceDate: s.date("Mon"),
             dueAt: s.at("Tue 00:00"),
             inBedBy: "00:00",
           },
         ],
+        totalCents: 500,
       },
     ]);
   });
@@ -601,8 +606,11 @@ describe("Today", () => {
     await s.advanceTo("Tue 00:30");
     expect(owner.today().sections).toEqual([
       {
-        kind: "automatic",
-        cards: [expect.objectContaining({ occurrenceDate: s.date("Mon"), dueAt: s.at("Tue 01:00") })],
+        kind: "must-do",
+        cards: [
+          expect.objectContaining({ kind: "automatic", occurrenceDate: s.date("Mon"), dueAt: s.at("Tue 01:00") }),
+        ],
+        totalCents: 500,
       },
     ]);
   });
@@ -619,14 +627,14 @@ describe("Today", () => {
     expect(owner.today().sections).toEqual([]);
   });
 
-  test("Automatic comes after Missed and before Coming up", async () => {
+  test("tonight comes after Missed and before Coming up", async () => {
     const s = scenario();
     const { owner, createPact } = await ownerWithOura(s);
     await createPact("00:00", ["mon", "tue"]);
     s.setClockTo("Mon 23:30");
     await createPact("00:00", ["wed"]);
     await s.advanceTo("Tue 18:00");
-    expect(sectionKinds(owner)).toEqual(["missed", "automatic", "coming-up"]);
+    expect(cardKinds(owner)).toEqual(["missed", "automatic", "coming-up"]);
   });
 });
 

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { bedtimePact } from "./testing/bedtime-pact.ts";
 import { EVERY_DAY, MON_WED_FRI, ownerWithReviewers, photo, submit } from "./testing/camera-pact.ts";
-import { cards, ok, owed, pactOf, statusOn } from "./testing/queries.ts";
+import { cardsUnder, ok, owed, pactOf, statusOn } from "./testing/queries.ts";
 import { scenario } from "./testing/scenario.ts";
 
 describe("account timezone", () => {
@@ -65,7 +65,7 @@ describe("a timezone change and the owner's days", () => {
     await s.advanceTo("Mon 20:00");
 
     expect(statusOn(owner, gym, s.date("Mon"))).toBe("missed");
-    expect(cards(owner, "to-do")).toEqual([]);
+    expect(cardsUnder(owner, "must-do")).toEqual([]);
     expect(owed(owner)).toBe(500);
     expect(await owner.submitEvidence(gym, [photo()])).toEqual({ ok: false, reason: "not-open" });
   });
@@ -78,7 +78,7 @@ describe("a timezone change and the owner's days", () => {
 
     await owner.setTimezone("America/Los_Angeles");
 
-    expect(cards(owner, "to-do")).toEqual([
+    expect(cardsUnder(owner, "must-do")).toEqual([
       expect.objectContaining({ pactId: gym, occurrenceDate: s.date("Mon"), dueAt: s.at("Tue 00:00") }),
     ]);
     await s.advanceTo("Tue 00:00");
@@ -94,7 +94,7 @@ describe("a timezone change and the owner's days", () => {
     // 23:00 on Monday in London.
     await owner.setTimezone("Europe/London");
 
-    expect(cards(owner, "to-do")).toEqual([
+    expect(cardsUnder(owner, "must-do")).toEqual([
       expect.objectContaining({ pactId: gym, occurrenceDate: s.date("Mon"), dueAt: s.at("Tue 00:00") }),
     ]);
     await s.advanceTo("Mon 20:00");
@@ -128,11 +128,11 @@ describe("a timezone change and the owner's days", () => {
 
     // Tuesday opened in London at 19:00 New York time, while Monday is still open.
     await s.advanceTo("Mon 20:00");
-    expect(cards(owner, "to-do")).toEqual([expect.objectContaining({ occurrenceDate: s.date("Mon") })]);
+    expect(cardsUnder(owner, "must-do")).toEqual([expect.objectContaining({ occurrenceDate: s.date("Mon") })]);
 
     await s.advanceTo("Tue 00:00");
     expect(statusOn(owner, gym, s.date("Mon"))).toBe("missed");
-    expect(cards(owner, "to-do")).toEqual([
+    expect(cardsUnder(owner, "must-do")).toEqual([
       expect.objectContaining({ occurrenceDate: s.date("Tue"), dueAt: s.at("Tue 19:00") }),
     ]);
     await s.advanceTo("Tue 19:00");
@@ -150,7 +150,7 @@ describe("a timezone change and the owner's days", () => {
 
     await s.advanceTo("Tue 08:59");
     expect(statusOn(owner, gym, s.date("Tue"))).toBe("not-judged");
-    expect(cards(owner, "to-do")).toEqual([
+    expect(cardsUnder(owner, "must-do")).toEqual([
       expect.objectContaining({ occurrenceDate: s.date("Tue"), dueAt: s.at("Tue 09:00") }),
     ]);
     await s.advanceTo("Tue 09:00");

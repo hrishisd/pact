@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { Schedule } from "../shared/types.ts";
 import { cameraPact, EVERY_DAY, MON_WED_FRI, ownerWithReviewers, photo, submit } from "./testing/camera-pact.ts";
 import { scenario, type AccountHandle } from "./testing/scenario.ts";
-import { cards, ok, owed, pactOf, penaltyDays, statusOn } from "./testing/queries.ts";
+import { cardsUnder, ok, owed, pactOf, penaltyDays, statusOn } from "./testing/queries.ts";
 
 /** How the Weekly count week starting `monday` stands on its heat map. */
 function weekStatus(owner: AccountHandle, pactId: string, monday: string) {
@@ -495,7 +495,7 @@ describe("a Photo pact", () => {
       }),
     );
     await s.advanceTo("Mon 18:00");
-    expect(cards(owner, "to-do")).toEqual([expect.objectContaining({ pactId: read, evidenceKind: "photo" })]);
+    expect(cardsUnder(owner, "must-do")).toEqual([expect.objectContaining({ pactId: read, evidenceKind: "photo" })]);
 
     const evidenceId = await submit(owner, read);
     ok(await reviewer.decide(evidenceId, { kind: "approve" }));

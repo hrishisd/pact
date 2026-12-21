@@ -16,6 +16,7 @@ import { bedtimePact, sleep } from "./testing/bedtime-pact.ts";
 import { fifteenOwed, MON_WED_FRI, ownerWithReviewers, photo } from "./testing/camera-pact.ts";
 import {
   cards,
+  cardsUnder,
   dayOn,
   changed,
   ledgerHistory,
@@ -1234,7 +1235,9 @@ describe("a vacation still waiting when its first day comes", () => {
     expect(owner.today().sections).toEqual([]);
 
     await tickHourly(s, "Tue+1 09:00", "Wed+1 18:00");
-    expect(cards(owner, "to-do")).toEqual([expect.objectContaining({ pactId: gym, occurrenceDate: s.date("Wed+1") })]);
+    expect(cardsUnder(owner, "must-do")).toEqual([
+      expect.objectContaining({ pactId: gym, occurrenceDate: s.date("Wed+1") }),
+    ]);
     expect(s.notifier.sentTo(owner, "reminder").map((n) => n.payload.occurrenceDate)).toEqual([
       s.date("Mon+1"),
       s.date("Wed+1"),
@@ -1720,7 +1723,9 @@ describe("Today during an approved vacation", () => {
     expect(shown).not.toContain(gym);
     expect(shown).not.toContain(bed);
     expect(
-      [...cards(owner, "to-do"), ...cards(owner, "could-do")].map((card) => ("pactId" in card ? card.pactId : null)),
+      [...cardsUnder(owner, "must-do"), ...cardsUnder(owner, "could-do")].map((card) =>
+        "pactId" in card ? card.pactId : null,
+      ),
     ).toEqual(expect.arrayContaining([piano, read]));
   });
 
@@ -1795,7 +1800,7 @@ describe("Today during an approved vacation", () => {
     await s.advanceTo("Wed+1 12:00");
 
     expect(owner.today()).not.toHaveProperty("vacations");
-    expect(cards(owner, "to-do").map((card) => ("pactId" in card ? card.pactId : null))).toContain(gym);
+    expect(cardsUnder(owner, "must-do").map((card) => ("pactId" in card ? card.pactId : null))).toContain(gym);
     expect(occurrencesOnToday(owner)).toContainEqual({ pactId: bed, date: s.date("Tue+1") });
   });
 });

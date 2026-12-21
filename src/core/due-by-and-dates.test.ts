@@ -81,7 +81,7 @@ describe("a due-by time", () => {
     await s.advanceTo("Mon 16:48");
     expect(owner.today().sections).toEqual([
       {
-        kind: "to-do",
+        kind: "must-do",
         cards: [
           expect.objectContaining({
             pactId: gym,
@@ -90,6 +90,7 @@ describe("a due-by time", () => {
             dueBy: "21:00",
           }),
         ],
+        totalCents: 500,
       },
     ]);
 
@@ -99,7 +100,7 @@ describe("a due-by time", () => {
     await s.advanceTo("Mon 21:00");
     expect(owner.today().sections).toEqual([
       {
-        kind: "missed",
+        kind: "needs-action",
         cards: [
           expect.objectContaining({
             pactId: gym,
@@ -113,12 +114,16 @@ describe("a due-by time", () => {
 
     // The next day it's an ordinary miss, and today's card is To do again.
     await s.advanceTo("Tue 10:00");
-    const [toDo, missed] = owner.today().sections;
-    expect(toDo).toEqual({
-      kind: "to-do",
+    const [needsAction, mustDo] = owner.today().sections;
+    expect(mustDo).toEqual({
+      kind: "must-do",
       cards: [expect.objectContaining({ occurrenceDate: s.date("Tue"), dueBy: "21:00" })],
+      totalCents: 500,
     });
-    expect(missed).toEqual({ kind: "missed", cards: [expect.objectContaining({ detail: null })] });
+    expect(needsAction).toEqual({
+      kind: "needs-action",
+      cards: [expect.objectContaining({ kind: "missed", detail: null })],
+    });
   });
 
   test("without one, the To do card is due at midnight", async () => {
@@ -127,7 +132,7 @@ describe("a due-by time", () => {
     await createPact("Gym", EVERY_DAY);
 
     expect(owner.today().sections).toEqual([
-      { kind: "to-do", cards: [expect.objectContaining({ dueAt: s.at("Tue 00:00"), dueBy: null })] },
+      { kind: "must-do", cards: [expect.objectContaining({ dueAt: s.at("Tue 00:00"), dueBy: null })], totalCents: 500 },
     ]);
   });
 
@@ -157,7 +162,14 @@ describe("a start date", () => {
     expect(owner.today().sections).toEqual([
       {
         kind: "coming-up",
-        cards: [expect.objectContaining({ pactId: gym, opensOn: s.date("Mon+1"), startDate: s.date("Mon+1") })],
+        cards: [
+          expect.objectContaining({
+            kind: "coming-up",
+            pactId: gym,
+            opensOn: s.date("Mon+1"),
+            startDate: s.date("Mon+1"),
+          }),
+        ],
       },
     ]);
     s.setClockTo("Wed 12:00");
@@ -325,9 +337,10 @@ describe("changing them after the edit window", () => {
       appliesNow: [],
     });
     expect(reviewer.reviewQueue()).toEqual([]);
-    expect(owner.today().sections[0]).toEqual({
-      kind: "to-do",
+    expect(owner.today().sections).toContainEqual({
+      kind: "must-do",
       cards: [expect.objectContaining({ occurrenceDate: s.date("Wed"), dueAt: s.at("Wed 21:00"), dueBy: "21:00" })],
+      totalCents: 500,
     });
     s.setClockTo("Wed 20:00");
     await submit(owner, gym);
