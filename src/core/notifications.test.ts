@@ -389,6 +389,24 @@ describe("delivery happens after the command", () => {
     expect(s.notifier.sentTo(reviewer)).toHaveLength(1);
   });
 
+  test("commands made while a delivery runs share the next one, which carries all their pushes", async () => {
+    const s = scenario();
+    const { owner, reviewer, createPact } = await ownerWithReviewers(s);
+    const pacts = await Promise.all(["Gym", "Run", "Swim", "Read"].map((name) => createPact(name, MON_WED_FRI)));
+    await reviewer.savePushSubscription(device("phone"));
+    s.notifier.fail(device("phone").endpoint);
+    s.setClockTo("Mon 18:00");
+    const release = s.notifier.hold();
+    // The first starts a delivery, which waits; the rest come while it does.
+    for (const pact of pacts) await s.core.as(owner.id).submitEvidence(pact, [photo()]);
+
+    release();
+    await s.core.deliveriesSettled();
+
+    const tries = s.notifier.sentTo(reviewer, "review-item").map(({ payload }) => payload.body.split(" · ")[0]);
+    expect(tries).toEqual(["Gym", "Gym", "Run", "Swim", "Read"]);
+  });
+
   test("a notification whose delivery never finished goes out after a restart", async () => {
     const s = scenario();
     const { owner, reviewer, createPact } = await ownerWithReviewers(s);
@@ -402,6 +420,55 @@ describe("delivery happens after the command", () => {
     await s.advanceTo("Mon 18:01");
 
     expect(s.notifier.sentTo(reviewer, "review-item")).toHaveLength(1);
+  });
+});
+
+describe("a push that keeps failing", () => {
+  test("is given up 24 hours after it was queued: logged once, and not sent once the device is back", async () => {
+    const s = scenario();
+    const { owner, reviewer, createPact } = await ownerWithReviewers(s);
+    const gym = await createPact("Gym", MON_WED_FRI, { reviewers: [reviewer] });
+    await reviewer.savePushSubscription(device("phone"));
+    s.notifier.fail(device("phone").endpoint);
+    s.setClockTo("Mon 18:00");
+    await owner.submitEvidence(gym, [photo()]);
+    const tries = () => s.notifier.sentTo(reviewer, "review-item").length;
+    const givenUp = () => s.logs.filter((line) => line.includes("given up"));
+
+    await s.advanceTo("Tue 17:59");
+    expect(tries()).toBe(2);
+    expect(givenUp()).toEqual([]);
+
+    s.notifier.recover(device("phone").endpoint);
+    await s.advanceTo("Tue 18:00");
+    await s.advanceTo("Tue 18:01");
+
+    expect(tries()).toBe(2);
+    expect(givenUp()).toEqual([
+      expect.stringMatching(/^notification \d+ \(review-item to .*\) given up, 1440 minutes old: injected failure$/),
+    ]);
+  });
+
+  test("a reminder is given up after 15 minutes, since it's no use later", async () => {
+    const s = scenario();
+    const { owner, createPact } = await ownerWithReviewers(s);
+    await createPact("Gym", MON_WED_FRI, { reminders: ["18:00"] });
+    await owner.savePushSubscription(device("phone"));
+    s.notifier.fail(device("phone").endpoint);
+    await s.advanceTo("Mon 17:59");
+    await s.advanceTo("Mon 18:00");
+    await s.advanceTo("Mon 18:14");
+    expect(s.notifier.sentTo(owner, "reminder")).toHaveLength(2);
+
+    s.notifier.recover(device("phone").endpoint);
+    await s.advanceTo("Mon 18:15");
+
+    expect(s.notifier.sentTo(owner, "reminder")).toHaveLength(2);
+    expect(s.logs).toContainEqual(
+      expect.stringMatching(/\(reminder to .*\) given up, 15 minutes old: injected failure$/),
+    );
+    // Nobody is told: the log line is enough.
+    expect(s.notifier.sentTo(owner, "operator-alert")).toEqual([]);
   });
 });
 

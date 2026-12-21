@@ -126,12 +126,14 @@ export function coveredSql(pact: string, date: string, state: "waiting" | "appro
  * move it (v0:256), and nothing reopens it once its penalty is on a bill: a
  * billed penalty can't be excused (`settle`). Bills now wait out a reopened
  * window, but bills made before R3 may hold a released penalty. Every read
- * of the window goes through here or `excusableUntil`.
+ * of the window goes through here or `excusableUntil`. It reads vacation_day,
+ * not `cover_day_v`: under an aggregate, SQLite scans the whole view for each
+ * occurrence.
  */
 export function excuseWindowOpensSql(pact: string, date: string, judgedAt: string): string {
   return `MAX(${judgedAt}, COALESCE((SELECT MAX(COALESCE(released.withdrawn_at, released.decided_at))
-    FROM cover_day_v AS released
-    WHERE released.kind = 'vacation' AND released.pact_id = ${pact} AND released.date = ${date}
+    FROM vacation_day AS released_day JOIN vacation AS released ON released.id = released_day.vacation_id
+    WHERE released_day.pact_id = ${pact} AND released_day.date = ${date}
       AND (released.withdrawn_at IS NOT NULL OR released.decision = 'rejected')
       AND NOT EXISTS (SELECT 1 FROM penalty AS billed
                       WHERE billed.pact_id = ${pact} AND billed.occurrence_date = ${date} AND billed.bill_id IS NOT NULL)),

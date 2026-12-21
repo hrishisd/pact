@@ -384,7 +384,7 @@ function billsOf(ctx: CoreContext, ownerId: AccountId, recipientId: string): Bil
     }>(`SELECT id, amount_cents FROM penalty WHERE bill_id = ?`, bill.id);
     const dueAt = new Date(bill.due_at);
     const approvedByDueCents = approved
-      .filter((payment) => new Date(payment.decided_at).getTime() <= dueAt.getTime())
+      .filter((payment) => payment.decided_at <= bill.due_at)
       .reduce((total, payment) => total + payment.amount_cents, 0);
     const joinedSpell = approvedByDueCents < owedBeforeCents;
     let unpaidCents = 0;

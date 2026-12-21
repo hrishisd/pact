@@ -438,6 +438,8 @@ function pythonRunner(python: string, timeoutMs: number): AnkiScriptRunner {
           }
         },
       );
+      // A script that exits before reading its request breaks this pipe; the callback above reports the exit.
+      child.stdin?.on("error", () => {});
       child.stdin?.end(JSON.stringify(request));
     });
 }

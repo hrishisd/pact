@@ -1,7 +1,7 @@
 # Every push: typecheck, lint, test and build (`test`), and in parallel the browser
 # smoke test (`e2e`). Pushes to main then deploy to Fly, only if both passed (a failing
-# test blocks the deploy). Pull requests from branches of this repository run through
-# their pushes.
+# test blocks the deploy) and only while the commit is still main's tip. Pull requests
+# from branches of this repository run through their pushes.
 name: CI
 
 on: push
@@ -48,7 +48,9 @@ jobs:
     needs: [test, e2e]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    concurrency: deploy-production
+    concurrency:
+      group: deploy-production
+      queue: max # by default a later arrival cancels the one waiting, even if that is main's tip
     steps:
       - uses: actions/checkout@v7
       - uses: superfly/flyctl-actions/setup-flyctl@master
@@ -61,6 +63,14 @@ jobs:
       - run: scripts/check-fly-secrets.sh fly.toml timeout 60 flyctl secrets list -a pact-hrishisd --json
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
-      - run: flyctl deploy --remote-only --build-arg PACT_COMMIT=${{ github.sha }}
+      # Only main's tip deploys: a slower or re-run older commit must not replace a newer one.
+      # Checked here, not in the job's `if`: main can move on while this job waits its turn.
+      - run: |
+          tip=$(git ls-remote --exit-code origin refs/heads/main)
+          if [[ "$tip" == "$GITHUB_SHA"* ]]; then
+            flyctl deploy --remote-only --build-arg PACT_COMMIT="$GITHUB_SHA"
+          else
+            echo "::notice::Not deployed: main has moved on from $GITHUB_SHA."
+          fi
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}

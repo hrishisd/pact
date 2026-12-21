@@ -1152,12 +1152,13 @@ describe("evidence", () => {
       const response = await s.request(API_PATHS.photo(second!), { cookie });
       expect(response.status).toBe(200);
       expect(response.headers.get("Content-Type")).toBe("image/jpeg");
-      expect(response.headers.get("Cache-Control")).toBe("private");
+      expect(response.headers.get("Cache-Control")).toBe("private, max-age=31536000, immutable");
       expect(new Uint8Array(await response.arrayBuffer())).toEqual(new Uint8Array(5).fill(2));
     }
     for (const path of [API_PATHS.photo(first!), API_PATHS.photo("no-such-photo")]) {
       const response = await s.request(path, { cookie: stranger.cookie });
       expect(response.status).toBe(404);
+      expect(response.headers.get("Cache-Control")).toBeNull();
       expect(await response.json()).toEqual({ error: "not-found" });
     }
   });
@@ -2210,6 +2211,27 @@ describe("api", () => {
     ]);
     const photo = await owner.postForm(API_PATHS.evidence(pactId), [[EVIDENCE_PHOTO_FIELD, jpeg(200 * 1024)]]);
     expect(photo).toEqual({ status: 200, body: expect.objectContaining({ ok: true }) });
+  });
+
+  test("a sign-in body over 64 KB is refused with 413, with or without a Content-Length", async () => {
+    const s = await server();
+    const body = JSON.stringify({ provider: "google", callbackURL: `/${"x".repeat(65 * 1024)}` });
+    const post = (headers: Record<string, string>, init: RequestInit & { duplex?: "half" }) =>
+      s.request(`${AUTH_BASE_PATH}/sign-in/social`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...headers },
+        ...init,
+      });
+
+    const sized = await post({ "Content-Length": String(body.length) }, { body });
+    const streamed = await post({}, { body: new Blob([body]).stream(), duplex: "half" });
+
+    for (const response of [sized, streamed]) {
+      expect({ status: response.status, body: await response.json() }).toEqual({
+        status: 413,
+        body: { error: "body-too-large" },
+      });
+    }
   });
 
   test("a handler that throws answers 500 server-error as JSON and logs the request with the stack", async () => {

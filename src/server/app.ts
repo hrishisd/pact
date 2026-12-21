@@ -362,7 +362,13 @@ export function createApp({
     });
   }
 
-  app.on(["GET", "POST"], `${AUTH_BASE_PATH}/*`, (c) => auth.handler(c.req.raw));
+  /** Refuses a body over MAX_JSON_BODY_BYTES with a 413, unread. */
+  const jsonBodyLimit = bodyLimit({
+    maxSize: MAX_JSON_BODY_BYTES,
+    onError: (c) => apiError(c, 413, "body-too-large"),
+  });
+
+  app.on(["GET", "POST"], `${AUTH_BASE_PATH}/*`, jsonBodyLimit, (c) => auth.handler(c.req.raw));
 
   // DEVELOPMENT ONLY: sign in without Google, for agents driving a browser or
   // curl (docs/agents/local-dev.md). Never mounted in production, and refused
@@ -442,13 +448,9 @@ export function createApp({
     },
   );
 
-  // Every other /api body is read only up to MAX_JSON_BODY_BYTES; past it,
-  // a 413 before the session is even looked up. The photo upload routes
-  // (`postPhotos`) have their own, larger limits.
-  const jsonBodyLimit = bodyLimit({
-    maxSize: MAX_JSON_BODY_BYTES,
-    onError: (c) => apiError(c, 413, "body-too-large"),
-  });
+  // Every other /api body is read only up to MAX_JSON_BODY_BYTES, before the
+  // session is even looked up. The photo upload routes (`postPhotos`) have
+  // their own, larger limits.
   /** The paths `postPhotos` registered: the routes that take photos. */
   const photoUploadPaths = new Set<string>();
   app.use("/api/*", (c, next) =>
@@ -767,7 +769,8 @@ export function createApp({
     if (!result.ok) return apiError(c, 404, "not-found");
     return c.body(result.photo.bytes as Uint8Array<ArrayBuffer>, 200, {
       "Content-Type": result.photo.contentType,
-      "Cache-Control": "private",
+      // A photo's id is random and its bytes never change.
+      "Cache-Control": "private, max-age=31536000, immutable",
       "X-Content-Type-Options": "nosniff",
     });
   });

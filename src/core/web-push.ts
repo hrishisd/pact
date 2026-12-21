@@ -16,12 +16,15 @@ export interface VapidKeys {
 
 interface WebPushOptions {
   /** Replaceable so tests stay offline. */
-  fetch?: (request: Request) => Promise<Response>;
+  fetch?: (request: Request, init: { signal: AbortSignal }) => Promise<Response>;
+  timeoutMs?: number;
   log?: (line: string) => void;
 }
 
 /** How long a push service keeps a message for a device that's offline. */
 const TTL_SECONDS = 7 * 24 * 60 * 60;
+/** Longer than a phone is briefly offline, but not so long that last night's reminder arrives in the morning. */
+const REMINDER_TTL_SECONDS = 60 * 60;
 /** How long our signature is good for; each message gets a new one. */
 const SIGNATURE_LIFETIME_SECONDS = 60 * 60;
 const SEND_TIMEOUT_MS = 10_000;
@@ -31,10 +34,14 @@ const MAX_BODY_CHARS = 300;
 const RECORD_SIZE = 4096;
 
 export function webPushNotifier(vapid: VapidKeys, clock: Clock, options: WebPushOptions = {}): Notifier {
-  const { fetch = globalThis.fetch, log = (line) => console.log(line) } = options;
+  const { fetch = globalThis.fetch, timeoutMs = SEND_TIMEOUT_MS, log = (line) => console.log(line) } = options;
 
   /** Whether the push service took it, refused it for good, or says the device is gone. Throws when a retry could help. */
-  const send = async (message: Buffer, device: PushDevice): Promise<"sent" | "refused" | "expired"> => {
+  const send = async (
+    message: Buffer,
+    ttlSeconds: number,
+    device: PushDevice,
+  ): Promise<"sent" | "refused" | "expired"> => {
     const { origin, host } = new URL(device.endpoint);
     const response = await fetch(
       new Request(device.endpoint, {
@@ -43,12 +50,13 @@ export function webPushNotifier(vapid: VapidKeys, clock: Clock, options: WebPush
           Authorization: `vapid t=${signedToken(vapid, origin, clock)}, k=${vapid.publicKey}`,
           "Content-Encoding": "aes128gcm",
           "Content-Type": "application/octet-stream",
-          TTL: String(TTL_SECONDS),
+          TTL: String(ttlSeconds),
           Urgency: "high",
         },
         body: new Uint8Array(encryptForDevice(message, device)),
-        signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
       }),
+      // Given to fetch, not to the Request: garbage collection takes a timeout only a Request holds, and it never fires.
+      { signal: AbortSignal.timeout(timeoutMs) },
     );
     if (response.ok) return "sent";
     if (response.status === 404 || response.status === 410) return "expired";
@@ -73,7 +81,8 @@ export function webPushNotifier(vapid: VapidKeys, clock: Clock, options: WebPush
           badge: push.badge,
         }),
       );
-      const results = await Promise.allSettled(devices.map((device) => send(message, device)));
+      const ttlSeconds = push.kind === "reminder" ? REMINDER_TTL_SECONDS : TTL_SECONDS;
+      const results = await Promise.allSettled(devices.map((device) => send(message, ttlSeconds, device)));
       const report: DeliveryReport = { expired: [], failed: [] };
       results.forEach((result, i) => {
         const { endpoint } = devices[i]!;

@@ -24,4 +24,4 @@ Use `scripts/prod-log.sh`: it only reads logs, so it runs without a permission p
 
 ## Waiting for a deploy
 
-`scripts/wait-deploy.sh [SHA]` (default: HEAD) waits for the commit's CI run on main, watches it, then polls `/health` until it reports that commit. It only reads, and exits non-zero on a CI failure, a time limit, or another commit being live. Use it after pushing to main instead of hand-building the wait.
+`scripts/wait-deploy.sh [SHA]` (default: HEAD) waits for the commit's CI run on main, watches it, then polls `/health` until it reports that commit. It only reads, and exits non-zero on a CI failure, a time limit, or another commit being live. A commit that is no longer main's tip when its deploy's turn comes isn't deployed: wait for the tip. So re-running an old run doesn't roll back; revert on main instead. Use it after pushing to main instead of hand-building the wait.

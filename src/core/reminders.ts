@@ -11,7 +11,7 @@ import { localDateOf } from "./calendar.ts";
 import type { CoreContext } from "./context.ts";
 import { occurrenceView, periodProgress } from "./occurrence-state.ts";
 import { hasPeriodSchedule, hasSchedule, oneTimeReminderAt, reminderAt, type Occurrences } from "./occurrences.ts";
-import { pushOperatorAlert } from "./outbox.ts";
+import { pushOperatorAlert, REMINDER_LATE_MS } from "./outbox.ts";
 import {
   lastAnkiCheck,
   occurrencesOf,
@@ -23,9 +23,6 @@ import {
   type PactRow,
 } from "./rows.ts";
 import { reminderWindow, tripAhead } from "./trips.ts";
-
-/** A reminder the scheduler reaches later than this after its time, as after downtime, is dropped, not sent. */
-const REMINDER_LATE_MS = 15 * 60 * 1000;
 
 /**
  * Sends each Active pact's reminders whose time has come since the
