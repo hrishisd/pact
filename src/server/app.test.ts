@@ -2212,6 +2212,27 @@ describe("api", () => {
     expect(photo).toEqual({ status: 200, body: expect.objectContaining({ ok: true }) });
   });
 
+  test("a sign-in body over 64 KB is refused with 413, with or without a Content-Length", async () => {
+    const s = await server();
+    const body = JSON.stringify({ provider: "google", callbackURL: `/${"x".repeat(65 * 1024)}` });
+    const post = (headers: Record<string, string>, init: RequestInit & { duplex?: "half" }) =>
+      s.request(`${AUTH_BASE_PATH}/sign-in/social`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...headers },
+        ...init,
+      });
+
+    const sized = await post({ "Content-Length": String(body.length) }, { body });
+    const streamed = await post({}, { body: new Blob([body]).stream(), duplex: "half" });
+
+    for (const response of [sized, streamed]) {
+      expect({ status: response.status, body: await response.json() }).toEqual({
+        status: 413,
+        body: { error: "body-too-large" },
+      });
+    }
+  });
+
   test("a handler that throws answers 500 server-error as JSON and logs the request with the stack", async () => {
     const s = await server();
     const operator = await s.signIn(OPERATOR);
