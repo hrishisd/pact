@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { API_PATHS, APP_PATHS, OURA_RECONNECT_PATH, type MeResponse } from "../shared/api.ts";
 import type { LocalDate } from "../shared/types.ts";
-import { ApiError, api, failureText, signInWithGoogle, signOut } from "./api.ts";
+import { ApiError, api, failureText, onSessionEnded, signInWithGoogle, signOut } from "./api.ts";
 import { AnkiReconnectForm } from "./anki.tsx";
 import { AppleHealthPage, lastUploadText } from "./apple-health.tsx";
 import { loadReviewQueue, onReviewCount } from "./app-badge.ts";
@@ -50,6 +50,8 @@ export function App() {
       setSession({ kind: "failed", error });
     }
   }, []);
+
+  useEffect(() => onSessionEnded(() => setSession({ kind: "signed-out" })), []);
 
   useEffect(() => {
     void load();

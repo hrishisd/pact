@@ -200,11 +200,22 @@ export function uploadFailureText(error: unknown, tooLarge: string, network: str
   return error instanceof ApiError && error.code === "photo-too-large" ? tooLarge : failureText(error, network);
 }
 
+let sessionEnded = () => {};
+
+/** Calls `listener` whenever a request answers that there's no session, as once it has expired, until the returned function stops it. */
+export function onSessionEnded(listener: () => void): () => void {
+  sessionEnded = listener;
+  return () => {
+    sessionEnded = () => {};
+  };
+}
+
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, { credentials: "same-origin", ...init }).catch((cause: unknown) => {
     throw new NetworkError(`${path}: no response`, { cause });
   });
   const body = (await response.json().catch(() => null)) as unknown;
+  if (response.status === 401) sessionEnded();
   if (!response.ok) throw new ApiError(response.status, (body as Partial<ApiErrorResponse> | null)?.error);
   return body as T;
 }

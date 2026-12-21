@@ -103,3 +103,23 @@ describe("signing out", () => {
     expect(await signInButton()).toBeTruthy();
   });
 });
+
+describe("a session that has expired", () => {
+  test("shows the sign-in screen, whatever was asked for", async () => {
+    serve({ [API_PATHS.me]: json(me), [API_PATHS.pacts]: noSession });
+    renderWithUser(<App />);
+    expect(await signInButton()).toBeTruthy();
+  });
+
+  test("on an invite's page, Accept gives way to signing in", async () => {
+    window.history.replaceState(null, "", APP_PATHS.invite(INVITE));
+    serve({
+      [API_PATHS.me]: json(me),
+      [API_PATHS.invite(INVITE)]: json({ ok: true, inviterName: "Sam" }),
+      [API_PATHS.acceptInvite(INVITE)]: noSession,
+    });
+    const { user } = renderWithUser(<App />);
+    await user.click(await screen.findByRole("button", { name: "Accept" }));
+    expect(await signInButton()).toBeTruthy();
+  });
+});

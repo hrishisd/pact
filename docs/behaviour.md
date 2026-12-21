@@ -253,6 +253,7 @@ The five kinds are evidence, excuses, vacations, payments and change requests.
 ## Signing in and out
 
 - A sign-in or sign-out that fails says so ("Couldn't sign in.", "Couldn't sign out.", and whether it's the connection or our side), and its button works again; a failed sign-out stays signed in. Coming Back from Google's page, the sign-in button works again (`GoogleSignIn`, `src/client/google-sign-in.tsx`; `authCall`, `src/client/api.ts`). Test: `signing-in.test.tsx`.
+- When a session has expired, the next thing any screen loads or sends shows the sign-in screen, or on an invite's page its sign-in button (`onSessionEnded`, `src/client/api.ts`). Test: `signing-in.test.tsx`, "a session that has expired".
 
 ## Loading screens
 
