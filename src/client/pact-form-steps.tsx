@@ -11,7 +11,6 @@ import {
   WEEKDAYS,
   type AnkiDeck,
   type EditPactRefusal,
-  type InvalidId,
   type EvidenceKind,
   type Friend,
   type Recipient,
@@ -71,7 +70,7 @@ const DAY_BUTTONS: Record<Weekday, { short: string; full: string }> = {
  * and the steps' own checks that a field is filled in.
  */
 export type Problem =
-  EditPactRefusal | InvalidId | "no-deadline" | "no-first-period" | "no-amount" | "no-recipient" | "anki-due-by";
+  EditPactRefusal | "no-deadline" | "no-first-period" | "no-amount" | "no-recipient" | "anki-due-by";
 
 export const PROBLEMS: Record<Problem, string> = {
   "oura-not-connected": "Connect your Oura Ring first.",
@@ -102,7 +101,6 @@ export const PROBLEMS: Record<Problem, string> = {
   "no-reviewers": "Pick at least one reviewer.",
   "not-a-friend": "Only friends can be reviewers.",
   "pact-not-found": "This pact wasn't found.",
-  "invalid-id": "Something went wrong. Cancel and create the pact again.",
   "edit-window-closed": `The ${EDIT_WINDOW_TEXT} for editing are over. To change the pact now, use Request change on its page.`,
   "evidence-kind-fixed": "A pact's evidence kind can't change.",
 };

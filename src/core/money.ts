@@ -40,7 +40,15 @@ import { settingIsOff, tellAll } from "./outbox.ts";
 import { EXCUSE_WINDOW_MS } from "./pact-rules.ts";
 import type { Photo, PhotoStore } from "./ports.ts";
 import { textTooLong } from "./text-limits.ts";
-import { accountName, accountRow, byName, friendsSortedByName, mergeByTime, recipientName, sentId } from "./rows.ts";
+import {
+  accountName,
+  accountRow,
+  alreadySent,
+  byName,
+  friendsSortedByName,
+  mergeByTime,
+  recipientName,
+} from "./rows.ts";
 import {
   decisionDetails,
   recordDecision,
@@ -101,15 +109,13 @@ export async function recordPayment(
   // Refuse cheaply before storing anything, then check again in the
   // transaction that writes, as another payment (or this one, sent twice) may
   // have come first.
-  const sentBefore = alreadyRecorded(ctx, accountId, payment.id);
-  if (sentBefore) return sentBefore;
+  if (alreadySent(ctx, "payment", accountId, payment.id)) return { ok: true, paymentId: payment.id };
   const early = paymentAcceptance(ctx, accountId, payment);
   if (!early.ok) return early;
   if (screenshot === null) return { ok: false, reason: "no-screenshot" };
   const { photoId } = await photoStore.store(screenshot);
   return command((): RecordPaymentResult => {
-    const sentMeanwhile = alreadyRecorded(ctx, accountId, payment.id);
-    if (sentMeanwhile) return sentMeanwhile;
+    if (alreadySent(ctx, "payment", accountId, payment.id)) return { ok: true, paymentId: payment.id };
     const acceptance = paymentAcceptance(ctx, accountId, payment);
     if (!acceptance.ok) return acceptance;
     const note = payment.note?.trim() ?? "";
@@ -644,13 +650,6 @@ function ledgerPayments(ctx: CoreContext, ownerId: AccountId, recipientId: strin
     recordedAt: new Date(row.recorded_at),
     state: reviewStateOf(row),
   }));
-}
-
-/** The answer to a payment whose id is already in use: the owner's own payment again, or a refusal. Null for a new one. */
-function alreadyRecorded(ctx: CoreContext, ownerId: AccountId, id: string | undefined): RecordPaymentResult | null {
-  const sent = sentId(ctx, "payment", ownerId, id);
-  if (sent === "free") return null;
-  return sent === "done" ? { ok: true, paymentId: id! } : { ok: false, reason: "invalid-id" };
 }
 
 /**

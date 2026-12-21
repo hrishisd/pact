@@ -114,7 +114,6 @@ const REFUSAL_TEXT: Record<Exclude<RecordPaymentRefusal, "payment-exceeds-owed">
   "recipient-not-found": "This ledger wasn't found.",
   "invalid-amount": "Enter an amount above $0.",
   "no-screenshot": "Choose a screenshot of the payment.",
-  "invalid-id": "Something went wrong. Close this and record the payment again.",
   "text-too-long": TEXT_TOO_LONG_TEXT,
 };
 

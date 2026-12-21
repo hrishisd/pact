@@ -68,6 +68,7 @@ import {
 import {
   accountName,
   accountRow,
+  alreadySent,
   ankiDeckList,
   ankiTerms,
   areFriends,
@@ -83,7 +84,6 @@ import {
   reviewersOf,
   scheduleOf,
   selectRecipients,
-  sentId,
   type PactRow,
 } from "./rows.ts";
 import { todayKeeps } from "./change-requests.ts";
@@ -93,9 +93,7 @@ import type { waitingFor } from "./waiting.ts";
 export function createPact(ctx: CoreContext, accountId: AccountId, pact: PactToCreate): CreatePactResult {
   const { timezone } = accountRow(ctx, accountId);
   // Before the terms: what was created may be refused by now.
-  const sent = sentId(ctx, "pact", accountId, pact.id);
-  if (sent === "taken") return { ok: false, reason: "invalid-id" };
-  if (sent === "done") return { ok: true, pactId: pact.id! };
+  if (alreadySent(ctx, "pact", accountId, pact.id)) return { ok: true, pactId: pact.id };
   const now = ctx.clock.now();
   const checked = checkedPact(ctx, accountId, timezone, pact, now);
   if (!checked.ok) return checked;

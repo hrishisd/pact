@@ -194,14 +194,16 @@ describe("recording a payment again with the same id, as after a lost answer", (
     expect(owner.ledgers()).toEqual([expect.objectContaining({ awaitingCents: 500, awaitingCount: 1 })]);
   });
 
-  test("an id another account's payment or another kind of item has is refused, and changes nothing", async () => {
+  test("an id another account's payment or another kind of item has is an error, and changes nothing", async () => {
     const s = scenario();
     const { owner, reviewer, gym, sam } = await fifteenOwed(s);
     ok(await owner.recordPayment({ id, recipientId: sam.id, amountCents: 1000 }, photo()));
-    const refused = { ok: false, reason: "invalid-id" };
+    const inUse = /is in use/;
 
-    expect(await reviewer.recordPayment({ id, recipientId: sam.id, amountCents: 500 }, photo())).toEqual(refused);
-    expect(await owner.recordPayment({ id: gym, recipientId: sam.id, amountCents: 500 }, photo())).toEqual(refused);
+    await expect(reviewer.recordPayment({ id, recipientId: sam.id, amountCents: 500 }, photo())).rejects.toThrow(inUse);
+    await expect(owner.recordPayment({ id: gym, recipientId: sam.id, amountCents: 500 }, photo())).rejects.toThrow(
+      inUse,
+    );
 
     expect(owner.ledgers()).toEqual([expect.objectContaining({ awaitingCents: 1000, awaitingCount: 1 })]);
     expect(s.photoStore.photoIds).toHaveLength(1);

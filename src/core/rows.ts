@@ -127,26 +127,27 @@ export function ownPact(ctx: CoreContext, ownerId: AccountId, pactId: string): P
 }
 
 /**
- * What the id sent for a new `table` row of `ownerId`'s is: "done" when the
- * row is there, so the command already ran and its answer was lost; "taken"
- * when anything else has it, since a review item is looked up by its id alone,
- * whatever its kind; else, or with none sent, "free".
+ * Whether `ownerId` has a `table` row with `id`, the id sent for a new one:
+ * the command already ran and its answer was lost. Throws when anything else
+ * has the id: random ones never meet, and a review item is looked up by its id
+ * alone, whatever its kind.
  */
-export function sentId(
+export function alreadySent(
   ctx: CoreContext,
   table: "pact" | "payment",
   ownerId: AccountId,
   id: string | undefined,
-): "done" | "taken" | "free" {
-  if (id === undefined) return "free";
-  if (ctx.one(`SELECT 1 FROM ${table} WHERE id = ? AND owner_account_id = ?`, id, ownerId)) return "done";
+): id is string {
+  if (id === undefined) return false;
+  if (ctx.one(`SELECT 1 FROM ${table} WHERE id = ? AND owner_account_id = ?`, id, ownerId)) return true;
   const taken = ctx.one(
     `SELECT 1 FROM (SELECT id FROM pact UNION ALL SELECT id FROM payment UNION ALL SELECT id FROM evidence
                     UNION ALL SELECT id FROM excuse UNION ALL SELECT id FROM change_request UNION ALL SELECT id FROM vacation)
      WHERE id = ?`,
     id,
   );
-  return taken ? "taken" : "free";
+  if (taken) throw new Error(`the id sent for a new ${table} is in use: ${id}`);
+  return false;
 }
 
 /** The terms the pact's occurrence dated `date` follows: those in force when it opened. */

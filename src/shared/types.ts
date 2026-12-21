@@ -200,13 +200,6 @@ export interface PactToCreate extends NewPact {
   id?: string;
 }
 
-/**
- * The id sent for a new pact or payment is one it can't have: another
- * account's, or a different kind of thing's. The app's own ids are random, so
- * never one of these.
- */
-export type InvalidId = "invalid-id";
-
 export type CreatePactRefusal =
   /** An Oura Ring pact needs the owner's Oura connection first. */
   | "oura-not-connected"
@@ -258,7 +251,7 @@ export type CreatePactRefusal =
 /** The most reminders a pact can have. */
 export const MAX_REMINDERS = 5;
 
-export type CreatePactResult = { ok: true; pactId: string } | { ok: false; reason: CreatePactRefusal | InvalidId };
+export type CreatePactResult = { ok: true; pactId: string } | { ok: false; reason: CreatePactRefusal };
 
 export type EditPactRefusal =
   | CreatePactRefusal
@@ -1525,7 +1518,6 @@ export type RecordPaymentRefusal =
   | "no-screenshot"
   /** More than what's owed less payments awaiting approval: the ledger would go below zero. */
   | "payment-exceeds-owed"
-  | InvalidId
   | TextTooLong;
 
 export type RecordPaymentResult = { ok: true; paymentId: string } | { ok: false; reason: RecordPaymentRefusal };

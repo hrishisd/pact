@@ -65,19 +65,18 @@ describe("creating a pact again with the same id, as after a lost answer", () =>
     expect(owner.pacts()).toEqual(before);
   });
 
-  test("an id another account's pact or another kind of item has is refused, and changes nothing", async () => {
+  test("an id another account's pact or another kind of item has is an error, and changes nothing", async () => {
     const s = scenario();
     const { owner, reviewer, second, sam } = await ownerWithReviewers(s);
     const pact = { ...gymPact(sam.id, reviewer), id };
     ok(await owner.createPact(pact));
     const theirs = ok(await reviewer.addRecipient({ name: "Food bank" }));
-    const refused = { ok: false, reason: "invalid-id" };
+    const inUse = /is in use/;
 
-    // Refused before its terms are looked at.
-    expect(await second.createPact(pact)).toEqual(refused);
-    expect(await reviewer.createPact({ ...gymPact(theirs.recipient.id, owner), id })).toEqual(refused);
+    await expect(second.createPact(pact)).rejects.toThrow(inUse);
+    await expect(reviewer.createPact({ ...gymPact(theirs.recipient.id, owner), id })).rejects.toThrow(inUse);
     const { evidenceId } = ok(await owner.submitEvidence(id, [photo()]));
-    expect(await owner.createPact({ ...pact, id: evidenceId })).toEqual(refused);
+    await expect(owner.createPact({ ...pact, id: evidenceId })).rejects.toThrow(inUse);
 
     expect(owner.pacts()).toEqual([expect.objectContaining({ id, name: "Gym" })]);
     expect(reviewer.pacts()).toEqual([]);
