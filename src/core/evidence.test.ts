@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { Schedule } from "../shared/types.ts";
 import { cameraPact, EVERY_DAY, MON_WED_FRI, ownerWithReviewers, photo, submit } from "./testing/camera-pact.ts";
 import { scenario, type AccountHandle } from "./testing/scenario.ts";
-import { cardsUnder, ok, owed, pactOf, penaltyDays, statusOn } from "./testing/queries.ts";
+import { cards, cardsUnder, ok, owed, pactOf, penaltyDays, statusOn } from "./testing/queries.ts";
 
 /** How the Weekly count week starting `monday` stands on its heat map. */
 function weekStatus(owner: AccountHandle, pactId: string, monday: string) {
