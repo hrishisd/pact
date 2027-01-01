@@ -112,6 +112,10 @@ _Avoid_: Integration, connector, link
 The secret that lets the owner's Pact Health Shortcut send Apple Health samples to their account, shown once inside their upload URL. Having one is the Apple Health connection; making a new one stops the old one working.
 _Avoid_: API key, upload token
 
+**Widget key**:
+The secret that lets Claude read the owner's Today, for a widget on their phone, shown once when it's made. It can change nothing; making a new one or deleting it stops the old one working.
+_Avoid_: Widget token
+
 **Pact Health Shortcut**:
 The Shortcut, named exactly Pact Health, that the owner builds on their iPhone from the Apple Health setup page. It reads the last 3 days of sleep and mindful minutes from Apple Health and posts them to their upload URL. Automations run it, and so does Sync now.
 

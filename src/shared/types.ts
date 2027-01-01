@@ -937,6 +937,19 @@ export interface Profile {
   timezone: string;
   /** The connections the account has made, if any. */
   connections: Connection[];
+  /** When the account's widget key was made. Left out when it has none. */
+  widgetKeyMadeAt?: Date;
+}
+
+/**
+ * A new widget key, shown this once: with it, Claude can read the owner's
+ * Today at `address`, for a widget on their phone. Pact keeps only its hash.
+ */
+export interface WidgetKey {
+  key: string;
+  /** Where Claude connects, as the owner types it into Claude. */
+  address: string;
+  madeAt: Date;
 }
 
 /**

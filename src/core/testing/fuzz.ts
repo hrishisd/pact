@@ -90,6 +90,7 @@ const WEIGHTS = {
   // The account.
   "set-timezone": 1,
   "notification-setting": 1,
+  "widget-key": 1,
 } as const;
 
 type ActionKind = keyof typeof WEIGHTS;
@@ -708,6 +709,10 @@ export class World {
         this.note(`Oura has ${who.name} in bed at ${period.bedtime_start} (${period.type})`);
         return;
       }
+      case "widget-key":
+        if (a % 2 === 0) await this.command(who, "deleteWidgetKey()", () => who.deleteWidgetKey());
+        else await this.command(who, "makeWidgetKey()", () => who.makeWidgetKey());
+        return;
       case "apple-health-upload": {
         if (!this.setup.automatic) return;
         const samples = appleHealthSamples(this.now(), this.timezoneOf(who), [a, b, c, d]);

@@ -3,7 +3,6 @@
 // nights (`judgeNights`, bedtime.ts). Mindful samples are kept and counted,
 // but judge nothing yet.
 
-import { createHash, randomBytes } from "node:crypto";
 import { API_PATHS } from "../shared/api.ts";
 import { addDays } from "../shared/calendar.ts";
 import type {
@@ -21,6 +20,7 @@ import { connect, disconnect } from "./connections.ts";
 import type { CoreContext } from "./context.ts";
 import { nightStartsAt } from "./occurrences.ts";
 import { accountRow, hasConnection } from "./rows.ts";
+import { hashOf, newKey } from "./secret-keys.ts";
 
 const MINUTE_MS = 60 * 1000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
@@ -40,7 +40,7 @@ const MAIN_SLEEP_MS = 3 * 60 * MINUTE_MS;
  * hash is kept: the key is in the upload URL returned, this once.
  */
 export function makeUploadKey(ctx: CoreContext, accountId: AccountId, appUrl: string): AppleHealthKey {
-  const key = randomBytes(24).toString("base64url");
+  const key = newKey();
   ctx.db
     .prepare(
       `INSERT INTO apple_health_key (account_id, key_hash, made_at) VALUES (?, ?, ?)
@@ -205,8 +205,4 @@ function instantOf(text: string): Date | null {
   // "+0500" as "+05:00", which every engine reads.
   const ms = Date.parse(trimmed.replace(/([+-]\d{2})(\d{2})$/, "$1:$2"));
   return Number.isNaN(ms) ? null : new Date(ms);
-}
-
-function hashOf(key: string): string {
-  return createHash("sha256").update(key).digest("hex");
 }

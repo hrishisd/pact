@@ -236,6 +236,13 @@ An excuse or vacation is a cover (`covers.ts`). When several cover one day, a wa
 - Every screen words an occurrence the same way (`presentOccurrence`, `src/client/excuse-days.tsx`): its outcome if judged, noting an excuse or vacation that waits; else its cover, waiting or approved (an approved vacation reads Vacation); else waiting evidence; else Coming up, Due today, Not judged yet, or no data for a bedtime night.
 - The pact list shows pacts in the edit window first, then Active, then Ended.
 
+### The iPhone widget
+
+`widget-key.ts`, `src/server/mcp.ts`. Tests: `widget-key.test.ts`, `app.test.ts`, `widget-key.test.tsx`.
+
+- Claude can show Today on a Home Screen widget, made outside this repo. It reads Today's date and headings through an MCP server at `API_PATHS.mcp`, with the owner's widget key. Alerts, Waiting for approval and Yesterday aren't in it.
+- The key is made in Profile, shown once and stored only as a hash. It can only read Today. Making a new key stops the old one at once, and so does deleting it.
+
 ## Notifications and reminders
 
 `outbox.ts`, `reminders.ts`, `operator-alerts.ts`. Tests: `notifications.test.ts`, `reminders.test.ts`, `daily-summary.test.ts`, `app-badge.test.tsx`.

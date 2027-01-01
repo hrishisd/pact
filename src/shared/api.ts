@@ -74,6 +74,7 @@ import type {
   VacationPreviewResult,
   VacationRequest,
   WithdrawVacationResult,
+  WidgetKey,
 } from "./types.ts";
 
 /**
@@ -204,6 +205,16 @@ export const API_PATHS = {
    * or `Authorization: Bearer`, never a session; answers in plain text.
    */
   appleHealthSamples: "/api/apple-health/samples",
+  /** POST (no body): make a new widget key, which replaces the old one; answers with the key, shown once. */
+  widgetKey: "/api/widget-key",
+  /** POST (no body): delete the account's widget key; answers with the profile. */
+  deleteWidgetKey: "/api/widget-key/delete",
+  /**
+   * POST from Claude, not the app: an MCP server with one tool, which reads
+   * Today (src/server/mcp.ts). Authenticated by the widget key as
+   * `Authorization: Bearer`, never a session.
+   */
+  mcp: "/api/mcp",
   timezone: "/api/me/timezone",
   today: "/api/today",
   invites: "/api/invites",
@@ -614,6 +625,12 @@ export type MakeAppleHealthKeyResponse = Json<AppleHealthKey>;
 
 /** POST /api/apple-health/disconnect: the profile, now without its Apple Health connection. */
 export type DisconnectAppleHealthResponse = MeResponse;
+
+/** POST /api/widget-key: the new widget key and where Claude uses it. Pact can't show it again. */
+export type MakeWidgetKeyResponse = Json<WidgetKey>;
+
+/** POST /api/widget-key/delete: the profile, now without its widget key. */
+export type DeleteWidgetKeyResponse = MeResponse;
 
 /**
  * POST /api/apple-health/samples with a body that starts with "{": the

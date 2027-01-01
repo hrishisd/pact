@@ -1092,4 +1092,13 @@ export const migrations: readonly Migration[] = [
   -- The owner's optional note with the photos, trimmed; NULL when there's none.
   ALTER TABLE evidence ADD COLUMN note TEXT;
   `,
+  // 42: the widget key
+  `
+  -- The key that lets Claude read the account's Today for a phone widget. Only its hash is kept.
+  CREATE TABLE widget_key (
+    account_id TEXT PRIMARY KEY REFERENCES account (id),
+    key_hash TEXT NOT NULL UNIQUE,
+    made_at TEXT NOT NULL
+  );
+  `,
 ];

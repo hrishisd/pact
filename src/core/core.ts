@@ -89,6 +89,7 @@ import type {
   WithdrawChangeRequestResult,
   WithdrawVacationResult,
   AcceptVacationRejectionResult,
+  WidgetKey,
 } from "../shared/types.ts";
 import {
   acceptInvite,
@@ -191,6 +192,7 @@ import {
   vacationOptions,
   withdrawVacation,
 } from "./vacations.ts";
+import { accountIdForWidgetKey, deleteWidgetKey, makeWidgetKey } from "./widget-key.ts";
 
 export interface PactCoreOptions {
   /** SQLite file. Production: on the /data volume. */
@@ -240,6 +242,8 @@ export interface PactCore {
   accountIdForEmail(email: string): AccountId | null;
   /** The account whose Apple Health upload key `key` is, or null for one no account has now. Never writes. */
   accountIdForUploadKey(key: string): AccountId | null;
+  /** The account whose widget key `key` is, or null for one no account has now. Never writes. */
+  accountIdForWidgetKey(key: string): AccountId | null;
   /** Commands and queries made as one account. */
   as(accountId: AccountId): AccountView;
   /**
@@ -377,6 +381,10 @@ export interface AccountView {
    * waiting. The server has checked the key (`accountIdForUploadKey`).
    */
   uploadAppleHealth(upload: AppleHealthUpload): Promise<AppleHealthUploadResult>;
+  /** Makes a new widget key, which stops any old one. Returned this once. */
+  makeWidgetKey(): Promise<WidgetKey>;
+  /** Deletes the widget key: what has it can't read Today any more. */
+  deleteWidgetKey(): Promise<void>;
   today(): Today;
   /**
    * Submits photo evidence for the occurrence of `pactId` open when the server
@@ -617,6 +625,10 @@ class Core implements PactCore {
     return accountIdForUploadKey(this.#ctx, key);
   }
 
+  accountIdForWidgetKey(key: string): AccountId | null {
+    return accountIdForWidgetKey(this.#ctx, key);
+  }
+
   as(accountId: AccountId): AccountView {
     // Every call first checks that the account exists, so no feature function
     // has to: a query as an unknown account throws `UnknownAccountError`, and
@@ -680,6 +692,8 @@ class Core implements PactCore {
       makeAppleHealthKey: () => this.#command(() => makeUploadKey(this.#ctx, accountId, this.#appUrl)),
       disconnectAppleHealth: () => this.#command(() => disconnectAppleHealth(this.#ctx, accountId)),
       uploadAppleHealth: (upload) => this.#command(() => uploadAppleHealth(this.#ctx, accountId, upload)),
+      makeWidgetKey: () => this.#command(() => makeWidgetKey(this.#ctx, accountId, this.#appUrl)),
+      deleteWidgetKey: () => this.#command(() => deleteWidgetKey(this.#ctx, accountId)),
       connectOura: () => this.#command(() => connectOura(this.#ctx, accountId)),
       setNotificationSetting: (setting, enabled) =>
         this.#command(() => setNotificationSetting(this.#ctx, accountId, setting, enabled)),
