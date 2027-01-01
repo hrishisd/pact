@@ -139,7 +139,7 @@ import {
 import { INVITE_REQUIRED_CODE, isInviteRequired, type Auth } from "./auth.ts";
 import { readUpload, REFUSED_TEXT, UNKNOWN_KEY_TEXT, uploadText } from "./apple-health.ts";
 import { connections } from "./connections.ts";
-import { answerMcp } from "./mcp.ts";
+import { answerMcp, parseMcpMessage, speaksMcpVersion } from "./mcp.ts";
 import { inviteRequiredPage, signInFailedPage } from "./pages.ts";
 import {
   arrayOf,
@@ -471,7 +471,11 @@ export function createApp({
     const accountId = core.accountIdForWidgetKey(bearerToken(c));
     if (accountId === null) return apiError(c, 401, "unauthenticated");
     if (c.req.method !== "POST") return c.body(null, 405, { Allow: "POST" });
-    const answer = answerMcp(await c.req.json().catch(() => null), () => core.as(accountId).today());
+    const message = await readJson(c, parseMcpMessage);
+    if (message === null || !speaksMcpVersion(c.req.header("MCP-Protocol-Version"))) {
+      return apiError(c, 400, "invalid-request");
+    }
+    const answer = answerMcp(message, () => core.as(accountId).today());
     return answer === null ? c.body(null, 202) : c.json(answer);
   });
 

@@ -87,6 +87,9 @@ export function WidgetKeySection({
   );
 }
 
+/** What Claude's form calls it. */
+const CLAUDE_KEY_CHOICE = "API key"; // conventions-ok
+
 /** The new key and the address, each to copy into Claude's Add custom connector form. */
 function NewKey({ made }: { made: MakeWidgetKeyResponse }) {
   return (
@@ -95,8 +98,8 @@ function NewKey({ made }: { made: MakeWidgetKeyResponse }) {
         <b>Copy the key now: Pact shows it only once.</b> Keep it to yourself: anyone with it can read your Today.
       </p>
       <p>
-        In Claude's settings, open Connectors and choose Add custom connector. Name it Pact, enter the address, choose
-        API key, and paste the key.
+        In Claude's settings, open Connectors and choose Add custom connector. Name it Pact, enter the address, choose{" "}
+        {CLAUDE_KEY_CHOICE}, and paste the key. If it asks how to send the key, choose Authorization: Bearer.
       </p>
       <Copyable name="address" text={made.address} />
       <Copyable name="key" text={made.key} />

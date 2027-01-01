@@ -3024,10 +3024,14 @@ describe("connecting Oura", () => {
 
 describe("the iPhone widget", () => {
   /** Posts an MCP message with no session, as Claude does. */
-  async function mcp(s: Server, key: string | null, message: unknown) {
+  async function mcp(s: Server, key: string | null, message: unknown, version?: string) {
     return s.request(API_PATHS.mcp, {
       method: "POST",
-      headers: { "Content-Type": "application/json", ...(key !== null && { Authorization: `Bearer ${key}` }) },
+      headers: {
+        "Content-Type": "application/json",
+        ...(key !== null && { Authorization: `Bearer ${key}` }),
+        ...(version !== undefined && { "MCP-Protocol-Version": version }),
+      },
       body: JSON.stringify(message),
     });
   }
@@ -3083,7 +3087,10 @@ describe("the iPhone widget", () => {
     });
     expect(await answer("tools/call", { name: "other" })).toMatchObject({ error: { code: -32602 } });
     expect(await answer("resources/list")).toMatchObject({ error: { code: -32601 } });
-    expect(await (await mcp(s, key, "hello")).json()).toMatchObject({ id: null, error: { code: -32600 } });
+    for (const malformed of ["hello", [callToday], { id: 1 }]) expect((await mcp(s, key, malformed)).status).toBe(400);
+    expect((await mcp(s, key, callToday, "2025-11-25")).status).toBe(200);
+    // A newer client takes the 400 as its cue to fall back to the handshake.
+    expect((await mcp(s, key, callToday, "2026-07-28")).status).toBe(400);
     const get = await s.request(API_PATHS.mcp, { headers: { Authorization: `Bearer ${key}` } });
     expect(get.status).toBe(405);
   });

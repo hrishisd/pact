@@ -4,10 +4,10 @@
 // allows, so it needs no library. https://modelcontextprotocol.io/specification
 
 import type { Today } from "../shared/types.ts";
-import { isRecord } from "./parse.ts";
+import { isRecord, object, optional, string } from "./parse.ts";
 
 /** The versions of MCP whose messages are the ones below, newest first. */
-const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"];
+const PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18"];
 
 const TODAY_TOOL = {
   name: "get_today",
@@ -18,14 +18,31 @@ const TODAY_TOOL = {
   annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
 };
 
-/** Answers one MCP message, or null for a notification, which takes no answer. */
-export function answerMcp(message: unknown, today: () => Today): object | null {
-  if (!isRecord(message) || typeof message.method !== "string") {
-    return { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid request" } };
-  }
-  const { id, method } = message;
+interface McpMessage {
+  method: string;
+  /** Left out of a notification, which takes no answer. */
+  id?: string | number;
+  params?: Record<string, unknown>;
+}
+
+export const parseMcpMessage = object<McpMessage>({
+  method: string,
+  id: optional((value) => (typeof value === "string" || typeof value === "number" ? value : null)),
+  params: optional((value) => (isRecord(value) ? value : null)),
+});
+
+/**
+ * Whether Pact speaks the version in a request's MCP-Protocol-Version header;
+ * it may be left out. Refusing one with a 400 tells a newer client to fall
+ * back to `initialize`.
+ */
+export function speaksMcpVersion(header: string | undefined): boolean {
+  return header === undefined || PROTOCOL_VERSIONS.includes(header);
+}
+
+/** Answers one MCP message, or null for a notification. */
+export function answerMcp({ id, method, params = {} }: McpMessage, today: () => Today): object | null {
   if (id === undefined) return null;
-  const params = isRecord(message.params) ? message.params : {};
   const result = (value: object) => ({ jsonrpc: "2.0", id, result: value });
   const error = (code: number, text: string) => ({ jsonrpc: "2.0", id, error: { code, message: text } });
   switch (method) {
