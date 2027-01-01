@@ -51,6 +51,8 @@ import {
   type DisconnectAnkiResponse,
   type DisconnectAppleHealthResponse,
   type MakeAppleHealthKeyResponse,
+  type MakeWidgetKeyResponse,
+  type DeleteWidgetKeyResponse,
   type ChangePactRequest,
   type ChangePactResponse,
   type AddReviewersRequest,
@@ -2204,6 +2206,7 @@ describe("api", () => {
       invite: "the invite page shows to signed-out visitors, so its lookup can't need a session",
       appleHealthSamples:
         "the Pact Health Shortcut has no session: its upload key is its credential (tested under Apple Health)",
+      mcp: "Claude has no session: the widget key is its credential (tested under the iPhone widget)",
     };
 
     // A route's shape with its parameters' names dropped, so "/api/pacts/:pactId"
@@ -3016,6 +3019,73 @@ describe("connecting Oura", () => {
     for (const path of [API_PATHS.ouraCheck, API_PATHS.ouraDisconnect]) {
       expect((await s.request(path, { method: "POST" })).status).toBe(401);
     }
+  });
+});
+
+describe("the iPhone widget", () => {
+  /** Posts an MCP message with no session, as Claude does. */
+  async function mcp(s: Server, key: string | null, message: unknown) {
+    return s.request(API_PATHS.mcp, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(key !== null && { Authorization: `Bearer ${key}` }) },
+      body: JSON.stringify(message),
+    });
+  }
+  const callToday = { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "get_today", arguments: {} } };
+
+  test("with the widget key, Claude reads the owner's Today and only its date and sections", async () => {
+    const { s, owner, createPact, pact } = await ownerWithFriend();
+    await createPact(pact);
+    const made = await owner.post<MakeWidgetKeyResponse>(API_PATHS.widgetKey);
+    expect(made.body.address).toBe(`https://pact.example.test${API_PATHS.mcp}`);
+
+    const today = (await owner.get<TodayResponse>(API_PATHS.today)).body;
+    expect(today.sections).not.toEqual([]);
+    const response = await mcp(s, made.body.key, callToday);
+    const body = (await response.json()) as { result: { content: { text: string }[]; structuredContent: unknown } };
+    const expected = { date: today.date, sections: today.sections };
+    expect(body.result.structuredContent).toEqual(expected);
+    expect(JSON.parse(body.result.content[0]!.text)).toEqual(expected);
+    expect(s.logs.join("\n")).not.toContain(made.body.key);
+  });
+
+  test("no key, a wrong one, a replaced one and a deleted one are refused; the key opens no other route", async () => {
+    const { s, owner } = await ownerWithFriend();
+    const first = (await owner.post<MakeWidgetKeyResponse>(API_PATHS.widgetKey)).body.key;
+    const { key, madeAt } = (await owner.post<MakeWidgetKeyResponse>(API_PATHS.widgetKey)).body;
+    for (const refused of [null, "wrong", first]) expect((await mcp(s, refused, callToday)).status).toBe(401);
+    expect((await mcp(s, key, callToday)).status).toBe(200);
+    expect((await s.request(API_PATHS.today, { headers: { Authorization: `Bearer ${key}` } })).status).toBe(401);
+    expect((await owner.get<MeResponse>(API_PATHS.me)).body.widgetKeyMadeAt).toBe(madeAt);
+
+    const after = await owner.post<DeleteWidgetKeyResponse>(API_PATHS.deleteWidgetKey);
+    expect(after.body).not.toHaveProperty("widgetKeyMadeAt");
+    expect((await mcp(s, key, callToday)).status).toBe(401);
+  });
+
+  test("speaks MCP: the handshake, one read-only tool, and errors for what it doesn't have", async () => {
+    const { s, owner } = await ownerWithFriend();
+    const { key } = (await owner.post<MakeWidgetKeyResponse>(API_PATHS.widgetKey)).body;
+    const answer = async (method: string, params?: object) =>
+      (await mcp(s, key, { jsonrpc: "2.0", id: "a", method, params })).json();
+
+    expect(await answer("initialize", { protocolVersion: "2025-06-18" })).toMatchObject({
+      jsonrpc: "2.0",
+      id: "a",
+      result: { protocolVersion: "2025-06-18", capabilities: { tools: {} } },
+    });
+    expect(await answer("initialize", { protocolVersion: "1999-01-01" })).toMatchObject({
+      result: { protocolVersion: "2025-11-25" },
+    });
+    expect((await mcp(s, key, { jsonrpc: "2.0", method: "notifications/initialized" })).status).toBe(202);
+    expect(await answer("tools/list")).toMatchObject({
+      result: { tools: [{ name: "get_today", annotations: { readOnlyHint: true } }] },
+    });
+    expect(await answer("tools/call", { name: "other" })).toMatchObject({ error: { code: -32602 } });
+    expect(await answer("resources/list")).toMatchObject({ error: { code: -32601 } });
+    expect(await (await mcp(s, key, "hello")).json()).toMatchObject({ id: null, error: { code: -32600 } });
+    const get = await s.request(API_PATHS.mcp, { headers: { Authorization: `Bearer ${key}` } });
+    expect(get.status).toBe(405);
   });
 });
 

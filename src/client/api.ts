@@ -25,9 +25,11 @@ import {
   type ConnectAnkiRequest,
   type ConnectAnkiResponse,
   type DisconnectAnkiResponse,
+  type DeleteWidgetKeyResponse,
   type DisconnectAppleHealthResponse,
   type DisconnectOuraResponse,
   type MakeAppleHealthKeyResponse,
+  type MakeWidgetKeyResponse,
   type AcceptInviteResponse,
   type AcceptMissResponse,
   type AddRecipientRequest,
@@ -267,6 +269,9 @@ export const api = {
   /** Makes a new upload key, replacing any: the old Shortcut stops working. */
   makeAppleHealthKey: () => post<MakeAppleHealthKeyResponse>(API_PATHS.appleHealthKey),
   disconnectAppleHealth: () => post<DisconnectAppleHealthResponse>(API_PATHS.appleHealthDisconnect),
+  /** Makes a new widget key, replacing any: a widget with the old one stops working. */
+  makeWidgetKey: () => post<MakeWidgetKeyResponse>(API_PATHS.widgetKey),
+  deleteWidgetKey: () => post<DeleteWidgetKeyResponse>(API_PATHS.deleteWidgetKey),
   setTimezone: (timezone: string) =>
     post<SetTimezoneResponse>(API_PATHS.timezone, { timezone } satisfies SetTimezoneRequest),
   /** Works signed out. */

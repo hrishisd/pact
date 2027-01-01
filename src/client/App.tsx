@@ -31,6 +31,7 @@ import { Review } from "./Review.tsx";
 import { Today } from "./Today.tsx";
 import { Centered, Sheet, loadedData, useLoad, useNow, useSend } from "./ui.tsx";
 import { VacationSection } from "./VacationSection.tsx";
+import { WidgetKeySection } from "./widget-key.tsx";
 
 type Session =
   | { kind: "loading" }
@@ -602,6 +603,8 @@ function ProfileSheet({
           onSetUpAppleHealth={onSetUpAppleHealth}
         />
       )}
+
+      <WidgetKeySection profile={profile} onProfile={onProfile} />
 
       <section className="stack">
         <div className="label">Timezone</div>

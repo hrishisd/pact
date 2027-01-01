@@ -54,6 +54,8 @@ import {
   type DisconnectAnkiResponse,
   type DisconnectAppleHealthResponse,
   type MakeAppleHealthKeyResponse,
+  type MakeWidgetKeyResponse,
+  type DeleteWidgetKeyResponse,
   type AskOwnerRequest,
   type DisconnectOuraResponse,
   type AcceptInviteResponse,
@@ -137,6 +139,7 @@ import {
 import { INVITE_REQUIRED_CODE, isInviteRequired, type Auth } from "./auth.ts";
 import { readUpload, REFUSED_TEXT, UNKNOWN_KEY_TEXT, uploadText } from "./apple-health.ts";
 import { connections } from "./connections.ts";
+import { answerMcp } from "./mcp.ts";
 import { inviteRequiredPage, signInFailedPage } from "./pages.ts";
 import {
   arrayOf,
@@ -447,9 +450,8 @@ export function createApp({
   app.post(
     API_PATHS.appleHealthSamples,
     async (c, next) => {
-      const bearer = /^Bearer\s+(\S+)$/i.exec(c.req.header("Authorization") ?? "")?.[1];
       // An empty `?key=` is no key: the bearer token, if any, is.
-      const accountId = core.accountIdForUploadKey(c.req.query("key") || bearer || "");
+      const accountId = core.accountIdForUploadKey(c.req.query("key") || bearerToken(c));
       if (accountId === null) return c.text(UNKNOWN_KEY_TEXT, 401);
       c.set("accountId", accountId);
       await next();
@@ -461,6 +463,17 @@ export function createApp({
       return c.text(uploadText(await account(c).uploadAppleHealth(read.upload)));
     },
   );
+
+  // Claude, reading Today for a widget: made as the account whose widget key
+  // the request carries, never a session, so registered before the session
+  // middleware. MCP answers a GET 405 from a server that never streams.
+  app.all(API_PATHS.mcp, jsonBodyLimit, async (c) => {
+    const accountId = core.accountIdForWidgetKey(bearerToken(c));
+    if (accountId === null) return apiError(c, 401, "unauthenticated");
+    if (c.req.method !== "POST") return c.body(null, 405, { Allow: "POST" });
+    const answer = answerMcp(await c.req.json().catch(() => null), () => core.as(accountId).today());
+    return answer === null ? c.body(null, 202) : c.json(answer);
+  });
 
   // Every other /api body is read only up to MAX_JSON_BODY_BYTES, before the
   // session is even looked up. The photo upload routes (`postPhotos`) have
@@ -572,6 +585,15 @@ export function createApp({
   app.post(API_PATHS.appleHealthDisconnect, async (c) => {
     await account(c).disconnectAppleHealth();
     return c.json<DisconnectAppleHealthResponse>(me(c.get("accountId")));
+  });
+
+  app.post(API_PATHS.widgetKey, async (c) => {
+    return c.json<MakeWidgetKeyResponse>(json(await account(c).makeWidgetKey()));
+  });
+
+  app.post(API_PATHS.deleteWidgetKey, async (c) => {
+    await account(c).deleteWidgetKey();
+    return c.json<DeleteWidgetKeyResponse>(me(c.get("accountId")));
   });
 
   app.get(API_PATHS.me, (c) => c.json<MeResponse>(me(c.get("accountId"))));
@@ -906,6 +928,11 @@ function fromThisMachine(c: Context<Env>): boolean {
 function apiError(c: Context, status: 400 | 401 | 404 | 413 | 500, error: ApiErrorResponse["error"]) {
   const body: ApiErrorResponse = { error };
   return c.json(body, status);
+}
+
+/** The token in `Authorization: Bearer`, or "" when there's none. */
+function bearerToken(c: Context): string {
+  return /^Bearer\s+(\S+)$/i.exec(c.req.header("Authorization") ?? "")?.[1] ?? "";
 }
 
 /** The request's JSON body as `parse` reads it: null when it isn't JSON or `parse` refuses it. */

@@ -15,6 +15,7 @@ import {
 import { lastUpload } from "./apple-health.ts";
 import type { CoreContext } from "./context.ts";
 import { accountRow } from "./rows.ts";
+import { widgetKeyMadeAt } from "./widget-key.ts";
 
 /** A service whose connection can need reconnecting: Apple Health's upload key is never refused, only replaced or deleted. */
 type ReconnectableService = Exclude<ConnectionService, "apple_health">;
@@ -39,7 +40,8 @@ export function profile(ctx: CoreContext, accountId: AccountId): Profile {
       activePacts: activePactsUsing(ctx, accountId, row.service),
       ...(row.service === "apple_health" && { lastUpload: lastUpload(ctx, accountId) }),
     }));
-  return { email, name, timezone, connections };
+  const madeAt = widgetKeyMadeAt(ctx, accountId);
+  return { email, name, timezone, connections, ...(madeAt && { widgetKeyMadeAt: madeAt }) };
 }
 
 export function connectOura(ctx: CoreContext, accountId: AccountId): void {
